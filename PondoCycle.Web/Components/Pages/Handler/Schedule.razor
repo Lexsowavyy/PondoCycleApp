@@ -1,0 +1,196 @@
+@page "/handler/schedule"
+@layout HandlerLayout
+
+@{
+    var today = DateTime.Now.Date;
+    var weekDays = Enumerable.Range(0, 7).Select(i => today.AddDays(i)).ToList();
+    var upcoming = Data.Contributions.Where(c => c.Status == "pending" && c.DueDate >= today).OrderBy(c => c.DueDate).ToList();
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">PondoCycle - Handler</p>
+        <h1 class="page-title">Schedule</h1>
+    </div>
+    <div class="header-actions">
+        <span style="font-size:0.72rem;color:var(--slate);background:var(--teal-mist);padding:4px 12px;border-radius:999px;font-weight:600">@upcoming.Count upcoming</span>
+        <button class="btn-primary" @onclick="@(() => _showWheel = true)">
+            <span class="material-icons-outlined" style="font-size:16px">casino</span>
+            Spin Wheel
+        </button>
+    </div>
+</div>
+
+<div class="page-body">
+    <div class="card-white">
+        <div style="display:flex;gap:8px;overflow-x:auto">
+            @foreach (var day in weekDays)
+            {
+                var isToday = day == today;
+                <div style="min-width:56px;padding:12px 8px;border-radius:14px;background:@(isToday ? "var(--teal-deep)" : "var(--teal-mist)");text-align:center;cursor:pointer;transition:all 0.15s">
+                    <p style="margin:0;font-size:0.6rem;color:@(isToday ? "rgba(255,255,255,0.7)" : "var(--slate)");font-weight:600">@day.ToString("ddd")</p>
+                    <p style="margin:4px 0 0;font-size:1.1rem;font-weight:700;color:@(isToday ? "white" : "var(--ink)")">@day.Day</p>
+                    <p style="margin:0;font-size:0.5rem;color:@(isToday ? "rgba(255,255,255,0.5)" : "var(--slate)")">@day.ToString("MMM")</p>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="flex items-center justify-between">
+        <p style="margin:0;font-size:0.82rem;font-weight:700;color:var(--teal-root)">Upcoming Due Dates</p>
+        <span style="font-size:0.65rem;color:var(--teal-current);font-weight:600">@today.ToString("MMMM d, yyyy")</span>
+    </div>
+
+    @foreach (var c in upcoming)
+    {
+        var daysLeft = (c.DueDate - today).Days;
+        <div class="card-white" style="padding:14px;display:flex;align-items:center;gap:12px">
+            <div style="width:44px;height:44px;border-radius:10px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;flex-direction:column;flex-shrink:0">
+                <p style="margin:0;font-size:0.65rem;font-weight:700;color:var(--teal-deep)">@c.DueDate.ToString("MMM")</p>
+                <p style="margin:0;font-size:0.95rem;font-weight:800;color:var(--teal-root)">@c.DueDate.Day</p>
+            </div>
+            <div style="flex:1;min-width:0">
+                <p style="margin:0;font-weight:600;font-size:0.82rem;color:var(--ink)">@c.MemberName</p>
+                <p style="margin:2px 0 0;font-size:0.65rem;color:var(--slate)">@c.CycleName · Round @c.Round</p>
+            </div>
+            <div style="text-align:right">
+                <p style="margin:0;font-weight:700;font-size:0.85rem;color:var(--coral-ember)">₱@c.Amount.ToString("N2")</p>
+                @if (daysLeft <= 2)
+                {
+                    <span style="font-size:0.6rem;font-weight:600;color:var(--coral-ember)">Due in @daysLeft day@(daysLeft == 1 ? "" : "s")</span>
+                }
+            </div>
+        </div>
+    }
+
+    @if (upcoming.Count == 0)
+    {
+        <div style="text-align:center;padding:40px 20px">
+            <span class="material-icons-outlined" style="font-size:3rem;color:var(--teal-foam)">event_busy</span>
+            <p style="color:var(--slate);font-size:0.85rem;margin:8px 0 0">No upcoming dues</p>
+        </div>
+    }
+</div>
+
+@if (_showWheel)
+{
+    <div class="panel-overlay" @onclick="@(() => _showWheel = false)"></div>
+    <div class="slide-panel">
+        <div class="panel-header">
+            <h3>Spin the Wheel</h3>
+            <button class="close-btn" @onclick="@(() => _showWheel = false)">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;align-items:center;gap:16px">
+            @if (_wheelMembers.Count == 0)
+            {
+                <div style="text-align:center;padding:20px">
+                    <span class="material-icons-outlined" style="font-size:3rem;color:var(--teal-foam)">casino</span>
+                    <p style="color:var(--slate);font-size:0.85rem;margin:8px 0">Select members below to add them to the wheel</p>
+                </div>
+            }
+            else
+            {
+                <div style="position:relative;width:240px;height:240px;flex-shrink:0">
+                    <div id="wheel" style="width:240px;height:240px;border-radius:50%;background:conic-gradient(@GetWheelGradient());transform:rotate(@_wheelRotation deg);transition:@(_isSpinning ? "transform 3s cubic-bezier(0.17,0.67,0.12,0.99)" : "none");box-shadow:0 4px 24px rgba(4,52,44,0.2);border:4px solid var(--teal-root)"></div>
+                    <div style="position:absolute;top:-14px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:20px solid var(--coral-ember);z-index:10;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.2))"></div>
+                    <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:32px;height:32px;border-radius:50%;background:var(--surface);box-shadow:0 2px 8px rgba(4,52,44,0.15);z-index:5;display:flex;align-items:center;justify-content:center"><span style="font-size:0.55rem;font-weight:800;color:var(--teal-root)">P</span></div>
+                </div>
+            }
+
+            @if (!string.IsNullOrEmpty(_winner))
+            {
+                <div style="background:var(--teal-mist);border-radius:16px;padding:12px 20px;width:100%;text-align:center">
+                    <p style="margin:0;font-size:0.7rem;color:var(--teal-deep);font-weight:600">🎉 Winner</p>
+                    <p style="margin:4px 0 0;font-size:1.1rem;font-weight:800;color:var(--teal-root)">@_winner</p>
+                </div>
+            }
+
+            <button class="btn-coral" @onclick="@SpinWheel" disabled="@(_isSpinning || _wheelMembers.Count == 0)" style="width:100%;justify-content:center">
+                <span class="material-icons-outlined" style="font-size:16px">casino</span>
+                @(_isSpinning ? "Spinning..." : "SPIN!")
+            </button>
+
+            <div style="width:100%">
+                <p style="margin:0 0 8px;font-size:0.7rem;font-weight:600;color:var(--slate)">Members on Wheel (@_wheelMembers.Count selected)</p>
+                <div style="max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:4px">
+                    @foreach (var m in Data.Members)
+                    {
+                        var isSelected = _wheelMembers.Contains(m.Id);
+                        <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:@(isSelected ? "var(--teal-mist)" : "transparent");cursor:pointer" @onclick="@(() => ToggleMember(m.Id))">
+                            <div style="width:18px;height:18px;border-radius:4px;border:2px solid @(isSelected ? "var(--teal-deep)" : "var(--stone)");background:@(isSelected ? "var(--teal-deep)" : "transparent");display:flex;align-items:center;justify-content:center">
+                                @if (isSelected) { <span class="material-icons-outlined" style="font-size:14px;color:white">check</span> }
+                            </div>
+                            <span style="flex:1;font-size:0.78rem;font-weight:@(isSelected ? "600" : "400");color:var(--ink)">@m.FullName</span>
+                            <span style="font-size:0.6rem;color:var(--slate)">@m.ReliabilityScore</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Inject] protected MockDataService Data { get; set; } = default!;
+
+    bool _showWheel;
+    List<string> _wheelMembers = new();
+    bool _isSpinning;
+    string _winner = "";
+    int _wheelRotation;
+
+    static readonly string[] _wheelColors = new[] {
+        "#0F6E56", "#D85A30", "#1D9E75", "#5DCAA5",
+        "#993C1D", "#085041", "#9FE1CB", "#04342C"
+    };
+
+    void ToggleMember(string id)
+    {
+        if (_wheelMembers.Contains(id))
+            _wheelMembers.Remove(id);
+        else
+            _wheelMembers.Add(id);
+        _winner = "";
+    }
+
+    string GetWheelGradient()
+    {
+        if (_wheelMembers.Count == 0) return "";
+        var selected = Data.Members.Where(m => _wheelMembers.Contains(m.Id)).ToList();
+        var count = selected.Count;
+        var deg = 360.0 / count;
+        var parts = new List<string>();
+        for (int i = 0; i < count; i++)
+        {
+            var color = _wheelColors[i % _wheelColors.Length];
+            var start = i * deg;
+            var end = (i + 1) * deg;
+            parts.Add($"{color} {start:F1}deg {end:F1}deg");
+        }
+        return string.Join(", ", parts);
+    }
+
+    async Task SpinWheel()
+    {
+        if (_wheelMembers.Count == 0) return;
+        _isSpinning = true;
+        _winner = "";
+
+        var selected = Data.Members.Where(m => _wheelMembers.Contains(m.Id)).ToList();
+        var winnerIdx = Random.Shared.Next(selected.Count);
+        _winner = selected[winnerIdx].FullName;
+
+        var sliceDeg = 360.0 / selected.Count;
+        var targetSliceCenter = winnerIdx * sliceDeg + sliceDeg / 2;
+        var fullSpins = 5 * 360;
+        var finalRotation = fullSpins + targetSliceCenter;
+        _wheelRotation += (int)finalRotation;
+
+        StateHasChanged();
+        await Task.Delay(3200);
+        _isSpinning = false;
+        StateHasChanged();
+    }
+}

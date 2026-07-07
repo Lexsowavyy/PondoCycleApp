@@ -1,0 +1,224 @@
+@page "/handler/profile"
+@layout HandlerLayout
+
+@{
+    var handler = Data.Handlers.First();
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">PondoCycle - Handler</p>
+        <h1 class="page-title">Account</h1>
+    </div>
+    <div class="header-actions">
+        <button class="btn-primary" @onclick="@(() => _showEdit = true)">
+            <span class="material-icons-outlined" style="font-size:16px">edit</span>
+            Edit Profile
+        </button>
+    </div>
+</div>
+
+<div class="page-body">
+    <div class="grid-profile">
+    <div class="card-white" style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:32px">
+        <div style="width:80px;height:80px;border-radius:20px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;font-size:2rem;color:var(--teal-deep);font-weight:700">
+            @handler.FullName.Split(' ').Select(x => x[0]).Take(2).Select(x => x.ToString()).Aggregate((a,b) => a + b)
+        </div>
+        <p style="margin:4px 0 0;font-size:1.1rem;font-weight:700;color:var(--teal-root)">@handler.FullName</p>
+        <p style="margin:0;font-size:0.75rem;color:var(--slate)">@handler.Email</p>
+        <span style="padding:4px 14px;background:var(--teal-mist);border-radius:999px;color:var(--teal-deep);font-size:0.65rem;font-weight:600">Verified Paluwagan Handler ✓</span>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:20px">
+    <div class="card-white">
+        <p style="margin:0 0 14px;font-weight:700;color:var(--teal-root);font-size:0.9rem">Account Summary</p>
+        <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;justify-content:space-between;padding-bottom:8px">
+                <span style="font-size:0.8rem;color:var(--slate)">Phone</span>
+                <span style="font-size:0.8rem;color:var(--ink);font-weight:600">@handler.Phone</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding-bottom:8px">
+                <span style="font-size:0.8rem;color:var(--slate)">Active Cycles</span>
+                <span style="font-size:0.8rem;color:var(--ink);font-weight:600">@handler.ActiveCycles</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding-bottom:8px">
+                <span style="font-size:0.8rem;color:var(--slate)">Total Members</span>
+                <span style="font-size:0.8rem;color:var(--ink);font-weight:600">@handler.TotalMembers</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding-bottom:8px">
+                <span style="font-size:0.8rem;color:var(--slate)">Funds Pooled</span>
+                <span style="font-size:0.8rem;color:var(--coral-ember);font-weight:700">₱@handler.TotalFundsPooled.ToString("N2")</span>
+            </div>
+            <div style="display:flex;justify-content:space-between">
+                <span style="font-size:0.8rem;color:var(--slate)">Member Since</span>
+                <span style="font-size:0.8rem;color:var(--ink);font-weight:600">@handler.CreatedAt.ToString("MMMM yyyy")</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card-white">
+        <p style="margin:0 0 12px;font-weight:700;color:var(--teal-root);font-size:0.9rem">Settings</p>
+        <div style="display:flex;flex-direction:column;gap:2px">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;cursor:pointer" @onclick="@(() => _showEdit = true)">
+                <div class="flex items-center gap-8">
+                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">person</span>
+                    <span style="font-size:0.8rem;color:var(--char)">Edit Profile</span>
+                </div>
+                <span style="color:var(--slate)">→</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;cursor:pointer" @onclick="@(() => _showNotifPref = true)">
+                <div class="flex items-center gap-8">
+                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">notifications</span>
+                    <span style="font-size:0.8rem;color:var(--char)">Notification Preferences</span>
+                </div>
+                <span style="color:var(--slate)">→</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;cursor:pointer" @onclick="@(() => _showPaySettings = true)">
+                <div class="flex items-center gap-8">
+                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">payments</span>
+                    <span style="font-size:0.8rem;color:var(--char)">Payment Settings</span>
+                </div>
+                <span style="color:var(--slate)">→</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;cursor:pointer" @onclick="@(() => _showHelp = true)">
+                <div class="flex items-center gap-8">
+                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">help</span>
+                    <span style="font-size:0.8rem;color:var(--char)">Help & Support</span>
+                </div>
+                <span style="color:var(--slate)">→</span>
+            </div>
+        </div>
+    </div>
+
+    <button class="btn-outline" @onclick="@Logout" style="width:fit-content;background:transparent;border:1px solid var(--error-text);color:var(--error-text);padding:12px 24px;border-radius:14px;font-family:Poppins;font-size:0.85rem;font-weight:600;cursor:pointer">
+        <span class="material-icons-outlined" style="font-size:16px;vertical-align:middle">logout</span>
+        Sign Out
+    </button>
+    </div>
+    </div>
+</div>
+
+@if (_showEdit)
+{
+    <div class="panel-overlay" @onclick="@(() => _showEdit = false)"></div>
+    <div class="slide-panel">
+        <div class="panel-header">
+            <h3>Edit Profile</h3>
+            <button class="close-btn" @onclick="@(() => _showEdit = false)">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:16px">
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Full Name</label>
+                <input type="text" @bind="@_editName" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Email</label>
+                <input type="email" @bind="@_editEmail" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+        </div>
+        <div class="panel-footer">
+            <button class="btn-primary" @onclick="@SaveProfile" style="width:100%">Save Changes</button>
+        </div>
+    </div>
+}
+
+@if (_showNotifPref)
+{
+    <div class="panel-overlay" @onclick="@(() => _showNotifPref = false)"></div>
+    <div class="slide-panel">
+        <div class="panel-header">
+            <h3>Notification Preferences</h3>
+            <button class="close-btn" @onclick="@(() => _showNotifPref = false)">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:16px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:0.8rem;color:var(--char)">Payment Reminders</span>
+                <input type="checkbox" checked style="width:18px;height:18px;accent-color:var(--teal-current)" />
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:0.8rem;color:var(--char)">Cycle Updates</span>
+                <input type="checkbox" checked style="width:18px;height:18px;accent-color:var(--teal-current)" />
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+                <span style="font-size:0.8rem;color:var(--char)">Member Activity</span>
+                <input type="checkbox" style="width:18px;height:18px;accent-color:var(--teal-current)" />
+            </div>
+        </div>
+    </div>
+}
+
+@if (_showPaySettings)
+{
+    <div class="panel-overlay" @onclick="@(() => _showPaySettings = false)"></div>
+    <div class="slide-panel">
+        <div class="panel-header">
+            <h3>Payment Settings</h3>
+            <button class="close-btn" @onclick="@(() => _showPaySettings = false)">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:16px">
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">GCash Number</label>
+                <input type="text" value="09171234567" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Bank Account</label>
+                <input type="text" value="1234-5678-9012-3456" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+        </div>
+    </div>
+}
+
+@if (_showHelp)
+{
+    <div class="panel-overlay" @onclick="@(() => _showHelp = false)"></div>
+    <div class="slide-panel">
+        <div class="panel-header">
+            <h3>Help & Support</h3>
+            <button class="close-btn" @onclick="@(() => _showHelp = false)">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:12px;color:var(--char);font-size:0.8rem;line-height:1.6">
+            <p>For questions or issues, please contact your system administrator or reach out to support at <strong>support@pondocycle.app</strong>.</p>
+            <p>Visit our FAQ page for common troubleshooting guides.</p>
+        </div>
+    </div>
+}
+
+@code {
+    [Inject] protected MockDataService Data { get; set; } = default!;
+    [Inject] protected AuthService Auth { get; set; } = default!;
+    [Inject] protected NavigationManager Nav { get; set; } = default!;
+
+    bool _showEdit, _showNotifPref, _showPaySettings, _showHelp;
+    string _editName = "";
+    string _editEmail = "";
+
+    protected override void OnInitialized()
+    {
+        _editName = Data.CurrentHandler?.FullName ?? "";
+        _editEmail = Data.CurrentHandler?.Email ?? "";
+    }
+
+    void Logout()
+    {
+        Auth.LogoutHandler();
+        Nav.NavigateTo("/handler/login");
+    }
+
+    void SaveProfile()
+    {
+        if (Data.CurrentHandler != null)
+        {
+            Data.CurrentHandler.FullName = _editName;
+            Data.CurrentHandler.Email = _editEmail;
+        }
+        _showEdit = false;
+    }
+}

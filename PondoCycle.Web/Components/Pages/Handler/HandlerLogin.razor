@@ -1,0 +1,70 @@
+@page "/login"
+@layout BlankLayout
+
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F1EFE8;padding:24px">
+    <div style="width:100%;max-width:440px;background:#F5F5F5;border-radius:24px;overflow:hidden;border:1px solid #D3D1C7;box-shadow:0 4px 24px rgba(15,110,86,0.08)">
+        <div style="background:#04342C;padding:48px 24px 40px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
+            <img src="images/logo (2).png" alt="PondoCycle" width="80" height="80" style="object-fit:contain" />
+            <p style="color:white;font-size:1.4rem;font-weight:800;margin:6px 0 0">PondoCycle</p>
+            <p style="color:rgba(255,255,255,0.5);margin:0;font-size:0.8rem">Smart Fund Rotation System</p>
+        </div>
+
+        <div style="padding:28px 24px 24px;display:flex;flex-direction:column;gap:16px">
+            <div>
+                <p style="font-size:1.15rem;font-weight:800;color:#2C2C2A;margin:0">Welcome back 👋</p>
+                <p style="font-size:0.8rem;color:#888780;margin:2px 0 0">Sign in your account</p>
+            </div>
+            <div style="position:absolute;left:-9999px" aria-hidden="true">
+                <input type="text" name="fakeuser" autocomplete="off" tabindex="-1" />
+                <input type="password" name="fakepass" autocomplete="new-password" tabindex="-1" />
+            </div>
+
+            <PcInputField InputId="email" Label="Email" FieldType="email" Icon="email" Placeholder="your@email.com" AutoComplete="off" Value="@_email" ValueChanged="@((string v) => _email = v)" />
+
+            <PcInputField InputId="password" Label="Password" FieldType="password" Icon="lock" Placeholder="••••••••" AutoComplete="new-password" Value="@_password" ValueChanged="@((string v) => _password = v)" />
+
+            <div style="text-align:right">
+                <a href="#" style="color:#1D9E75;font-size:0.75rem;font-weight:600;text-decoration:none">Forgot password?</a>
+            </div>
+
+            <PcButton Label="Sign In →" Variant="primary" OnClick="@SignIn" IsLoading="@_loading" />
+
+            <div style="display:flex;justify-content:center;gap:4px;margin-top:8px">
+                <span style="font-size:0.75rem;color:#888780">No account?</span>
+                <a href="/register" style="color:#0F6E56;font-size:0.75rem;font-weight:600">Register here</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Inject] protected AuthService Auth { get; set; } = default!;
+    [Inject] protected NavigationManager Nav { get; set; } = default!;
+
+    string _email = "";
+    string _password = "";
+    bool _loading;
+
+    async Task SignIn()
+    {
+        _loading = true;
+
+        var handler = await Auth.AuthenticateHandler(_email, _password);
+        if (handler != null)
+        {
+            _loading = false;
+            Nav.NavigateTo("/handler");
+            return;
+        }
+
+        var member = await Auth.AuthenticateMember(_email, _password);
+        if (member != null)
+        {
+            _loading = false;
+            Nav.NavigateTo("/member/home");
+            return;
+        }
+
+        _loading = false;
+    }
+}

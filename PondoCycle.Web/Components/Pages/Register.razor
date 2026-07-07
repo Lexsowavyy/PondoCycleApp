@@ -1,0 +1,214 @@
+@page "/register"
+@layout BlankLayout
+
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F1EFE8;padding:20px">
+    <div style="width:100%;max-width:680px;background:#F5F5F5;border-radius:24px;overflow:hidden;border:1px solid #D3D1C7;box-shadow:0 4px 24px rgba(15,110,86,0.08)">
+        <div style="background:#04342C;padding:36px 20px 30px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
+            <img src="images/logo (2).png" alt="PondoCycle" width="72" height="72" style="object-fit:contain" />
+            <p style="color:white;font-size:1.3rem;font-weight:800;margin:4px 0">Create Account</p>
+            <div style="display:flex;gap:8px;margin-top:8px;width:100%;max-width:320px">
+                <div style="flex:1;height:4px;background:@(Step>=1 ? "#9FE1CB" : "rgba(255,255,255,0.25)");border-radius:999px"></div>
+                <div style="flex:1;height:4px;background:@(Step>=2 ? "#9FE1CB" : "rgba(255,255,255,0.25)");border-radius:999px"></div>
+                <div style="flex:1;height:4px;background:@(Step>=3 ? "#9FE1CB" : "rgba(255,255,255,0.25)");border-radius:999px"></div>
+            </div>
+        </div>
+
+    <div style="padding:20px 24px 20px;display:flex;flex-direction:column;gap:14px">
+        @if (Step == 0)
+        {
+            <p style="font-size:1rem;font-weight:700;color:#2C2C2A;margin:0">Choose Your Role</p>
+            <p style="font-size:0.75rem;color:#888780;margin:0">Select how you want to use PondoCycle</p>
+
+            <div style="display:flex;flex-direction:column;align-items:center;gap:12px;overflow-y:auto;max-height:360px;min-height:360px;padding-right:4px">
+            <button @onclick="ChooseHandler" type="button"
+              style="display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;flex:1;max-width:560px;width:100%;padding:20px;border-radius:20px;border:2px solid @(_role=="handler" ? "#0F6E56" : "#D3D1C7");background:@(_role=="handler" ? "rgba(15,110,86,0.06)" : "white");cursor:pointer;text-align:left">
+                <div style="display:flex;align-items:center;gap:10px">
+                    <div style="width:22px;height:22px;border-radius:50%;border:2px solid @(_role=="handler" ? "#0F6E56" : "#D3D1C7");display:flex;align-items:center;justify-content:center">
+                        @if (_role == "handler")
+                        {
+                            <div style="width:11px;height:11px;border-radius:50%;background:#0F6E56"></div>
+                        }
+                    </div>
+                    <span style="font-size:1rem;font-weight:700;color:#2C2C2A">Handler</span>
+                </div>
+                <p style="font-size:0.8rem;color:#888780;margin:0 0 0 32px;line-height:1.4">Create and manage fund cycles. Set up paluwagan groups, invite members, collect contributions, and distribute payouts.</p>
+            </button>
+
+            <button @onclick="ChooseMember" type="button"
+              style="display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;flex:1;max-width:560px;width:100%;padding:20px;border-radius:20px;border:2px solid @(_role=="member" ? "#0F6E56" : "#D3D1C7");background:@(_role=="member" ? "rgba(15,110,86,0.06)" : "white");cursor:pointer;text-align:left">
+                <div style="display:flex;align-items:center;gap:10px">
+                    <div style="width:22px;height:22px;border-radius:50%;border:2px solid @(_role=="member" ? "#0F6E56" : "#D3D1C7");display:flex;align-items:center;justify-content:center">
+                        @if (_role == "member")
+                        {
+                            <div style="width:11px;height:11px;border-radius:50%;background:#0F6E56"></div>
+                        }
+                    </div>
+                    <span style="font-size:1rem;font-weight:700;color:#2C2C2A">Member</span>
+                </div>
+                <p style="font-size:0.8rem;color:#888780;margin:0 0 0 32px;line-height:1.4">Join fund cycles and save with a group. Contribute regularly, track your savings, and receive your payout when it's your turn.</p>
+            </button>
+
+            </div>
+
+            <div style="display:flex;gap:12px;margin-top:4px">
+                <PcButton Label="Back to Login" Variant="ghost" OnClick="@GoBackToLogin" />
+                <PcButton Label="Continue" Variant="primary" OnClick="@GoToStep1" />
+            </div>
+        }
+        @if (Step == 1)
+        {
+            <p style="font-size:1rem;font-weight:700;color:#2C2C2A;margin:0">
+                @(_role == "handler" ? "Handler Details" : "Member Details")
+            </p>
+            <div style="display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:360px;padding-right:4px">
+                <PcInputField InputId="name" Label="Full Name" Icon="person" Placeholder="@(_role == "handler" ? "Juan Dela Cruz" : "Sofia Bautista")" AutoComplete="name" Value="@_name" ValueChanged="@((string v) => _name = v)" />
+                @if (_role == "handler")
+                {
+                    <PcInputField InputId="dob" Label="Date of Birth" FieldType="date" Value="@_dob" ValueChanged="@((string v) => _dob = v)" />
+                    <PcInputField InputId="address" Label="Current Address" Icon="home" Placeholder="City, Province" Value="@_address" ValueChanged="@((string v) => _address = v)" />
+                    <div style="display:flex;flex-direction:column;gap:6px;width:100%">
+                        <label for="occupation-select" style="font-weight:600;font-size:0.75rem;color:#444441">Occupation / Business</label>
+                        <div style="position:relative;width:100%">
+                            <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#888780;font-size:1.1rem;pointer-events:none" class="material-icons-outlined">work</span>
+                            <select id="occupation-select" @bind="_occupation" style="width:100%;padding:14px 14px 14px 44px;border:1.5px solid #D3D1C7;border-radius:14px;font-family:Poppins;font-size:0.85rem;color:#444441;background:white;outline:none;appearance:none;-webkit-appearance:none;cursor:pointer">
+                                <option value="" disabled selected>Select occupation</option>
+                                <option value="Business Owner">Business Owner</option>
+                                <option value="Driver">Driver</option>
+                                <option value="Freelancer">Freelancer</option>
+                                <option value="Government Employee">Government Employee</option>
+                                <option value="OFW">OFW</option>
+                                <option value="Student">Student</option>
+                                <option value="Teacher">Teacher</option>
+                                <option value="Vendor">Vendor</option>
+                                <option value="Others">Others</option>
+                            </select>
+                        </div>
+                        @if (_occupation == "Others")
+                        {
+                            <input id="occupation-other" type="text" placeholder="Please specify your occupation" @bind="_occupationOther" style="width:100%;padding:14px 16px;border:1.5px solid #D3D1C7;border-radius:14px;font-family:Poppins;font-size:0.85rem;color:#444441;background:white;outline:none;box-sizing:border-box" />
+                        }
+                    </div>
+                }
+                <PcInputField InputId="phone" Label="Phone Number" Icon="phone" Placeholder="09XXXXXXXXX" AutoComplete="tel" Value="@_phone" ValueChanged="@((string v) => _phone = v)" />
+                <PcInputField InputId="email" Label="Email" FieldType="email" Icon="email" Placeholder="@(_role == "handler" ? "juan@email.com" : "sofia@email.com")" AutoComplete="email" Value="@_email" ValueChanged="@((string v) => _email = v)" />
+                <PcInputField InputId="password" Label="Password" FieldType="password" Icon="lock" Placeholder="Create a strong password" AutoComplete="new-password" Value="@_password" ValueChanged="@((string v) => _password = v)" />
+                <PcInputField InputId="confirmPassword" Label="Confirm Password" FieldType="password" Icon="lock" Placeholder="Confirm your password" AutoComplete="new-password" Value="@_confirmPassword" ValueChanged="@((string v) => _confirmPassword = v)" />
+            </div>
+            <div style="display:flex;gap:12px;margin-top:4px">
+                <PcButton Label="Back" Variant="ghost" OnClick="@GoToStep0" />
+                <PcButton Label="Continue" Variant="primary" OnClick="@GoToStep2" />
+            </div>
+        }
+        @if (Step == 2)
+        {
+            <p style="font-size:1rem;font-weight:700;color:#2C2C2A;margin:0">@(_role == "handler" ? "Handler" : "Member") Terms & Agreements</p>
+            <div style="border:1px solid #D3D1C7;border-radius:20px;padding:16px;max-height:260px;overflow-y:auto;font-size:0.72rem;color:#444441;line-height:1.5;background:#FAFAF7">
+                @if (_role == "handler")
+                {
+                    <p style="margin:0 0 10px;font-weight:600">Handler Terms of Service</p>
+                    <p style="margin:0 0 8px"><strong>1. Account Responsibility</strong> — You are responsible for maintaining the confidentiality of your handler account. All activities under your account are your responsibility.</p>
+                    <p style="margin:0 0 8px"><strong>2. Accurate Information</strong> — You must provide accurate, current, and complete information during registration and verification. Misrepresentation may result in account suspension.</p>
+                    <p style="margin:0 0 8px"><strong>3. Cycle Management</strong> — As a handler, you are responsible for creating and managing paluwagan cycles fairly. You must clearly communicate contribution amounts, schedules, and payout rotations to all members.</p>
+                    <p style="margin:0 0 8px"><strong>4. Fund Custodianship</strong> — You are the custodian of the pooled contributions. Funds must be kept secure and distributed according to the agreed rotation. Misappropriation of funds is a violation of these terms and may result in legal action.</p>
+                    <p style="margin:0 0 8px"><strong>5. Member Treatment</strong> — You agree to treat all members fairly and without discrimination. Any disputes must be handled transparently and documented within the platform.</p>
+                    <p style="margin:0 0 8px"><strong>6. Data Privacy</strong> — Your personal data is collected for verification and account management. We do not share your data with third parties without your consent, except as required by law.</p>
+                    <p style="margin:0 0 8px"><strong>7. Code of Conduct</strong> — You agree to conduct yourself with integrity. Fraud, harassment, or abuse will result in immediate account suspension and possible legal action.</p>
+                    <p style="margin:0 0 8px"><strong>8. Limitation of Liability</strong> — PondoCycle is a coordination platform only. We are not liable for disputes, non-payment issues, or mishandling of funds by handlers.</p>
+                    <p style="margin:0 0 0"><strong>9. Amendments</strong> — We may update these terms at any time. Continued use after changes constitutes acceptance of the revised terms.</p>
+                }
+                else
+                {
+                    <p style="margin:0 0 10px;font-weight:600">Member Terms of Service</p>
+                    <p style="margin:0 0 8px"><strong>1. Account Responsibility</strong> — You are responsible for maintaining the confidentiality of your member account. All activities under your account are your responsibility.</p>
+                    <p style="margin:0 0 8px"><strong>2. Accurate Information</strong> — You must provide accurate, current, and complete information during registration. You agree to update your details promptly when they change.</p>
+                    <p style="margin:0 0 8px"><strong>3. Contribution Commitment</strong> — By joining a cycle, you commit to making timely contributions on the agreed schedule. Late or missed payments may result in penalties or removal from the cycle as determined by the handler.</p>
+                    <p style="margin:0 0 8px"><strong>4. Payout Acknowledgment</strong> — Payouts follow the rotation schedule set by your handler. PondoCycle facilitates the tracking but is not responsible for the actual distribution of funds.</p>
+                    <p style="margin:0 0 8px"><strong>5. Respectful Conduct</strong> — You agree to treat your handler and fellow members with respect. Disruptive behavior, harassment, or abuse will result in account suspension.</p>
+                    <p style="margin:0 0 8px"><strong>6. Data Privacy</strong> — Your personal data is collected for account management and cycle coordination. We do not share your data with third parties without your consent, except as required by law.</p>
+                    <p style="margin:0 0 8px"><strong>7. Communication</strong> — You agree to communicate any concerns or disputes through the platform. PondoCycle may facilitate mediation but is not a guarantor of resolution.</p>
+                    <p style="margin:0 0 8px"><strong>8. Limitation of Liability</strong> — PondoCycle is a coordination platform only. We are not liable for disputes between members and handlers, non-payment, or misappropriation of funds by handlers.</p>
+                    <p style="margin:0 0 0"><strong>9. Amendments</strong> — We may update these terms at any time. Continued use after changes constitutes acceptance of the revised terms.</p>
+                }
+            </div>
+            <p style="font-size:0.75rem;color:#888780;margin:0">By checking the box below, you acknowledge that you have read, understood, and agree to be bound by these terms and the Privacy Policy of PondoCycle.</p>
+            <div style="display:flex;align-items:center;gap:8px">
+                <input type="checkbox" id="agreeTerms" name="agreeTerms" @bind="@_agreeTerms" style="accent-color:#0F6E56;width:18px;height:18px" />
+                <label for="agreeTerms" style="font-size:0.8rem;color:#444441">I agree to the @(_role == "handler" ? "Handler Terms" : "Member Terms") and Privacy Policy</label>
+            </div>
+            <div style="display:flex;gap:12px;margin-top:auto">
+                <PcButton Label="Back" Variant="ghost" OnClick="@GoToStep1" />
+                <PcButton Label="Create Account" Variant="coral" OnClick="@CreateAccount" IsLoading="@_loading" Disabled="@(!_agreeTerms)" />
+            </div>
+        }
+        @if (!string.IsNullOrEmpty(_role))
+        {
+            <div style="display:flex;justify-content:center;gap:4px;margin-top:8px">
+                <span style="font-size:0.75rem;color:#888780">Already have an account?</span>
+                <a href="/login" style="color:#0F6E56;font-size:0.75rem;font-weight:600">Sign in</a>
+            </div>
+        }
+    </div>
+</div>
+</div>
+
+@code {
+    [Inject] protected AuthService Auth { get; set; } = default!;
+    [Inject] protected NavigationManager Nav { get; set; } = default!;
+
+    int Step = 0;
+    string _role = "";
+    string _name = "";
+    string _dob = "";
+    string _address = "";
+    string _occupation = "";
+    string _occupationOther = "";
+    string _phone = "";
+    string _email = "";
+    string _password = "";
+    string _confirmPassword = "";
+    bool _agreeTerms;
+    bool _loading;
+    void ChooseHandler() => SelectRole("handler");
+    void ChooseMember() => SelectRole("member");
+
+    void SelectRole(string role) => _role = role;
+
+    void GoBackToLogin() => Nav.NavigateTo("/login");
+
+    async Task GoToStep1() => Step = 1;
+
+    void GoToStep0() => Step = 0;
+
+    async Task GoToStep2() => Step = 2;
+
+    async Task CreateAccount()
+    {
+        _loading = true;
+        if (_role == "handler")
+        {
+            var handler = new global::PondoCycle.Services.Models.Handler
+            {
+                FullName = _name,
+                Phone = _phone,
+                Email = _email,
+                PasswordHash = _password,
+            };
+            await Auth.RegisterHandler(handler);
+            _loading = false;
+            Nav.NavigateTo("/handler/verification");
+        }
+        else
+        {
+            var member = new global::PondoCycle.Services.Models.Member
+            {
+                FullName = _name,
+                Phone = _phone,
+                Email = _email,
+                PasswordHash = _password,
+            };
+            await Auth.RegisterMember(member);
+            _loading = false;
+            Nav.NavigateTo("/member/verification");
+        }
+    }
+}

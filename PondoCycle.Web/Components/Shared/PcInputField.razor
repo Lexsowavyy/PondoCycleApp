@@ -1,0 +1,39 @@
+<div style="display:flex;flex-direction:column;gap:6px;width:100%">
+    @if (!string.IsNullOrEmpty(Label))
+    {
+        <label for="@InputId" style="font-weight:600;font-size:0.75rem;color:#444441">@Label</label>
+    }
+    <div style="position:relative;width:100%">
+        @if (!string.IsNullOrEmpty(Icon))
+        {
+            <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#888780;font-size:1.1rem;pointer-events:none"
+                  class="material-icons-outlined">@Icon</span>
+        }
+        <input id="@InputId" name="@InputId" type="@FieldType" value="@Value"
+               autocomplete="@AutoComplete"
+               @oninput="OnInput"
+               placeholder="@Placeholder"
+               style="width:100%; padding:@(string.IsNullOrEmpty(Icon) ? "14px 16px" : "14px 14px 14px 44px");
+                      border:1.5px solid #D3D1C7; border-radius:14px; font-family:Poppins;
+                      font-size:0.85rem; color:#444441; background:white;
+                      outline:none; transition:border-color 0.2s;
+                      box-sizing:border-box;
+                      @(string.IsNullOrEmpty(Value) ? "" : "border-color:#9FE1CB;")" />
+    </div>
+</div>
+
+@code {
+    [Parameter] public string InputId { get; set; } = "";
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string FieldType { get; set; } = "text";
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public string AutoComplete { get; set; } = "off";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public string? Value { get; set; }
+
+    void OnInput(ChangeEventArgs e)
+    {
+        ValueChanged.InvokeAsync(e.Value?.ToString() ?? "");
+    }
+}

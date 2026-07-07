@@ -1,0 +1,258 @@
+@page "/handler/members"
+@layout HandlerLayout
+@implements IDisposable
+
+@{
+    var filtered = Data.Members.Where(x => string.IsNullOrEmpty(_search) || x.FullName.Contains(_search, StringComparison.OrdinalIgnoreCase)).ToList();
+    var pendingInvites = Data.Invites.Where(i => i.Status == "pending").ToList();
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">PondoCycle - Handler</p>
+        <h1 class="page-title">Members</h1>
+    </div>
+    <div class="header-actions">
+        <span style="font-size:0.72rem;color:var(--slate)">@Data.Members.Count enrolled</span>
+        @if (pendingInvites.Count > 0)
+        {
+            <button class="btn-outline" @onclick="@(() => _showInvites = true)" style="min-width:0;padding:7px 14px;font-size:0.72rem">
+                <span class="material-icons-outlined" style="font-size:14px">mail</span>
+                @pendingInvites.Count Pending
+            </button>
+        }
+        <button class="btn-primary" @onclick="@(() => _showInvite = true)">
+            <span class="material-icons-outlined" style="font-size:16px">person_add</span>
+            Invite
+        </button>
+    </div>
+</div>
+
+<div class="page-body">
+    @if (_showSuccess)
+    {
+        <div class="card-mist" style="display:flex;align-items:center;gap:10px;padding:12px 16px;margin-bottom:16px">
+            <span class="material-icons-outlined" style="color:var(--teal-deep);font-size:1.2rem">check_circle</span>
+            <div style="flex:1">
+                <p style="margin:0;font-weight:600;font-size:0.8rem;color:var(--teal-root)">Invitation Sent</p>
+                <p style="margin:2px 0 0;font-size:0.65rem;color:var(--teal-abyss)">Invite code: <strong>@_lastCode</strong> · Expires in 7 days</p>
+            </div>
+            <button class="btn-outline" style="min-width:0;padding:4px 12px;font-size:0.65rem" @onclick="@(() => _showSuccess = false)">Dismiss</button>
+        </div>
+    }
+
+    <div class="search-field">
+        <span class="material-icons-outlined search-icon">search</span>
+        <input type="text" @bind="@_search" placeholder="Search members..." />
+    </div>
+
+    <div class="data-table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Member</th>
+                    <th>Contact</th>
+                    <th>Reliability</th>
+                    <th>Score</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var m in filtered)
+                {
+                    <tr>
+                        <td>
+                            <div class="table-member">
+                                <div class="table-avatar">
+                                    @m.FullName.Split(' ').Select(x => x[0]).Take(2).Select(x => x.ToString()).Aggregate((a,b) => a + b)
+                                </div>
+                                <span style="font-weight:600">@m.FullName</span>
+                            </div>
+                        </td>
+                        <td>
+                            <p style="margin:0;font-size:0.78rem;color:var(--ink)">@m.Phone</p>
+                            <p style="margin:2px 0 0;font-size:0.68rem;color:var(--slate)">@m.Email</p>
+                        </td>
+                        <td style="width:160px">
+                            <div class="table-progress" style="width:120px">
+                                <div class="table-progress-fill" style="width:@m.ReliabilityScore%;background:@(m.ReliabilityScore >= 80 ? "var(--success-text)" : m.ReliabilityScore >= 60 ? "var(--teal-current)" : "var(--coral-ember)")"></div>
+                            </div>
+                        </td>
+                        <td style="font-weight:800;font-size:1rem;color:@GetColor(m.ReliabilityScore)">@m.ReliabilityScore</td>
+                        <td><span class="status-paid" style="font-size:0.6rem">Active</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (filtered.Count == 0)
+    {
+        <div style="text-align:center;padding:40px 20px">
+            <span class="material-icons-outlined" style="font-size:3rem;color:var(--teal-foam)">search_off</span>
+            <p style="color:var(--slate);font-size:0.85rem;margin:8px 0">No members found</p>
+        </div>
+    }
+</div>
+
+@* Invite Slide Panel *@
+@if (_showInvite)
+{
+    <div class="panel-overlay" @onclick="@(() => _showInvite = false)"></div>
+    <div class="slide-panel">
+        <div class="panel-header">
+            <h3>Invite Member</h3>
+            <button class="close-btn" @onclick="@(() => _showInvite = false)">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:16px">
+            <div style="background:var(--teal-mist);border-radius:12px;padding:12px;display:flex;align-items:center;gap:8px">
+                <span class="material-icons-outlined" style="color:var(--teal-deep);font-size:1rem">verified</span>
+                <p style="margin:0;font-size:0.7rem;color:var(--teal-root);font-weight:600">SEC-compliant · Identity verification required</p>
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Full Name</label>
+                <input type="text" @bind="@_inviteName" placeholder="Juan Dela Cruz" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Email</label>
+                <input type="email" @bind="@_inviteEmail" placeholder="juan@email.com" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Phone</label>
+                <input type="tel" @bind="@_invitePhone" placeholder="09171234567" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Assign to Cycle</label>
+                <select @bind="@_inviteCycleId" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box">
+                    <option value="">— No cycle —</option>
+                    @foreach (var cy in Data.Cycles.Where(c => c.Status == "active")) { <option value="@cy.Id">@cy.Name</option> }
+                </select>
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">ID Type (for verification)</label>
+                <select @bind="@_inviteIdType" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box">
+                    <option value="Driver's License">Driver's License</option>
+                    <option value="Passport">Passport</option>
+                    <option value="UMID">UMID</option>
+                    <option value="PhilHealth">PhilHealth</option>
+                    <option value="SSS">SSS</option>
+                    <option value="PRC ID">PRC ID</option>
+                    <option value="National ID">National ID</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">ID Number</label>
+                <input type="text" @bind="@_inviteIdNumber" placeholder="Enter ID number" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Notes (optional)</label>
+                <input type="text" @bind="@_inviteNotes" placeholder="Any remarks..." style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+        </div>
+        <div class="panel-footer">
+            <button class="btn-primary" @onclick="@SendInvite" style="width:100%">Send Invitation</button>
+        </div>
+    </div>
+}
+
+@* Pending Invites Panel *@
+@if (_showInvites)
+{
+    <div class="panel-overlay" @onclick="@(() => _showInvites = false)"></div>
+    <div class="slide-panel">
+        <div class="panel-header">
+            <h3>Pending Invites (@pendingInvites.Count)</h3>
+            <button class="close-btn" @onclick="@(() => _showInvites = false)">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:8px">
+            @foreach (var inv in pendingInvites)
+            {
+                <div style="padding:12px;border-radius:12px;background:var(--linen);display:flex;align-items:center;gap:10px">
+                    <span class="material-icons-outlined" style="color:var(--teal-deep);font-size:1.2rem">mail</span>
+                    <div style="flex:1;min-width:0">
+                        <p style="margin:0;font-weight:600;font-size:0.78rem;color:var(--ink)">@inv.FullName</p>
+                        <p style="margin:2px 0 0;font-size:0.62rem;color:var(--slate)">
+                            @inv.Email · Code: @inv.Code · Sent @inv.SentAt.ToString("MMM d")
+                            @if (!string.IsNullOrEmpty(inv.CycleName)) { <span>· @inv.CycleName</span> }
+                        </p>
+                    </div>
+                    <span class="status-pending" style="font-size:0.6rem">Pending</span>
+                </div>
+            }
+            @if (pendingInvites.Count == 0)
+            {
+                <div style="text-align:center;padding:20px">
+                    <p style="color:var(--slate);font-size:0.8rem">No pending invites</p>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Inject] protected MockDataService Data { get; set; } = default!;
+    string _search = "";
+
+    bool _showInvite;
+    bool _showInvites;
+    bool _showSuccess;
+    string _lastCode = "";
+    string _inviteName = "";
+    string _inviteEmail = "";
+    string _invitePhone = "";
+    string _inviteCycleId = "";
+    string _inviteIdType = "Driver's License";
+    string _inviteIdNumber = "";
+    string _inviteNotes = "";
+
+    void SendInvite()
+    {
+        if (string.IsNullOrWhiteSpace(_inviteName)) return;
+
+        var code = Data.GenerateInviteCode();
+        var cycle = Data.Cycles.FirstOrDefault(c => c.Id == _inviteCycleId);
+
+        Data.Invites.Add(new PondoCycle.Services.Models.Invite
+        {
+            Id = "inv_" + Guid.NewGuid().ToString("N")[..8],
+            Code = code,
+            FullName = _inviteName,
+            Email = string.IsNullOrWhiteSpace(_inviteEmail) ? _inviteName.ToLower().Replace(" ", ".") + "@email.com" : _inviteEmail,
+            Phone = string.IsNullOrWhiteSpace(_invitePhone) ? "N/A" : _invitePhone,
+            HandlerId = "h1",
+            CycleId = _inviteCycleId,
+            CycleName = cycle?.Name ?? "",
+            Status = "pending",
+            IdType = _inviteIdType,
+            IdNumber = _inviteIdNumber,
+            SentAt = DateTime.Now,
+            ExpiresAt = DateTime.Now.AddDays(7),
+            Notes = _inviteNotes,
+        });
+
+        _lastCode = code;
+        _showSuccess = true;
+        _showInvite = false;
+        _inviteName = "";
+        _inviteEmail = "";
+        _invitePhone = "";
+        _inviteCycleId = "";
+        _inviteIdType = "Driver's License";
+        _inviteIdNumber = "";
+        _inviteNotes = "";
+    }
+
+    string GetColor(int score)
+    {
+        if (score >= 80) return "var(--success-text)";
+        if (score >= 60) return "var(--warning-text)";
+        return "var(--error-text)";
+    }
+
+    void IDisposable.Dispose() { }
+}

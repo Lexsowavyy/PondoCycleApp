@@ -1,0 +1,220 @@
+@page "/member/verification"
+@layout BlankLayout
+
+@{
+    var steps = new[] { "Intro", "Gov't ID Upload", "Selfie", "Identity Verification", "Final Review" };
+    var idTypes = new[] { "Passport", "Driver's License", "UMID", "National ID", "Postal ID", "PRC ID", "Voter's ID", "Barangay ID" };
+}
+
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F1EFE8;padding:20px">
+    <div style="width:100%;max-width:680px;background:#F5F5F5;border-radius:24px;overflow:hidden;border:1px solid #D3D1C7;box-shadow:0 4px 24px rgba(15,110,86,0.08)">
+        <div style="background:#04342C;padding:36px 20px 30px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
+            <img src="images/logo (2).png" alt="PondoCycle" width="72" height="72" style="object-fit:contain" />
+            <p style="color:white;font-size:1.3rem;font-weight:800;margin:4px 0">Member Verification</p>
+            @if (Step > 0)
+            {
+                <div style="display:flex;gap:8px;margin-top:8px;width:100%;max-width:320px">
+                    @for (int i = 0; i < 5; i++)
+                    {
+                        <div style="flex:1;height:4px;background:@(i <= Step ? "#9FE1CB" : "rgba(255,255,255,0.25)");border-radius:999px"></div>
+                    }
+                </div>
+                <p style="color:rgba(255,255,255,0.6);font-size:0.7rem;margin:4px 0 0">Step @Step of 4 — @(Step < steps.Length ? steps[Step] : "Final Review")</p>
+            }
+        </div>
+
+    <div style="padding:20px 24px 20px;display:flex;flex-direction:column;gap:14px">
+        @if (_isComplete)
+        {
+            <div style="display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:360px;min-height:360px;padding-right:4px">
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center">
+                    <div style="width:80px;height:80px;border-radius:40px;background:#1D9E75;display:flex;align-items:center;justify-content:center;font-size:2.5rem;color:white">✓</div>
+                    <p style="color:#2C2C2A;font-size:1.2rem;font-weight:700;margin:0">Verification Submitted!</p>
+                    <p style="color:#888780;font-size:0.8rem;margin:0;max-width:280px">Your documents are being reviewed. You'll be notified once verified.</p>
+                </div>
+            </div>
+            <div style="display:flex;gap:12px">
+                <PcButton Label="Continue to Dashboard →" Variant="primary" OnClick="@(() => Nav.NavigateTo("/member/home"))" />
+            </div>
+        }
+        else if (Step == 0)
+        {
+            <p style="font-size:1rem;font-weight:700;color:#2C2C2A;margin:0">Verify your identity to start saving with groups</p>
+            <p style="font-size:0.9rem;font-weight:600;color:#0F6E56;margin:0">4-Step Verification</p>
+            <p style="font-size:0.75rem;color:#888780;margin:0">Secure your account and build trust with handlers</p>
+
+            <div style="display:flex;flex-direction:column;align-items:center;gap:10px;overflow-y:auto;max-height:360px;min-height:360px;padding-right:4px">
+                <div style="display:flex;align-items:center;justify-content:center;gap:12px;flex:1;max-width:480px;width:100%;padding:10px 16px;border-radius:16px;background:rgba(15,110,86,0.03)">
+                    <span style="font-size:1.6rem;line-height:1">🪪</span>
+                    <div>
+                        <p style="font-size:0.85rem;font-weight:600;color:#2C2C2A;margin:0">Gov't ID Upload</p>
+                        <p style="font-size:0.7rem;color:#888780;margin:2px 0 0">Front & back of your valid ID</p>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:center;gap:12px;flex:1;max-width:480px;width:100%;padding:10px 16px;border-radius:16px;background:rgba(15,110,86,0.03)">
+                    <span style="font-size:1.6rem;line-height:1">🤳</span>
+                    <div>
+                        <p style="font-size:0.85rem;font-weight:600;color:#2C2C2A;margin:0">Selfie</p>
+                        <p style="font-size:0.7rem;color:#888780;margin:2px 0 0">Clear face photo against neutral background</p>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:center;gap:12px;flex:1;max-width:480px;width:100%;padding:10px 16px;border-radius:16px;background:rgba(15,110,86,0.03)">
+                    <span style="font-size:1.6rem;line-height:1">🛡️</span>
+                    <div>
+                        <p style="font-size:0.85rem;font-weight:600;color:#2C2C2A;margin:0">Identity Verification</p>
+                        <p style="font-size:0.7rem;color:#888780;margin:2px 0 0">Personal info & purpose check</p>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:center;gap:12px;flex:1;max-width:480px;width:100%;padding:10px 16px;border-radius:16px;background:rgba(15,110,86,0.03)">
+                    <span style="font-size:1.6rem;line-height:1">✅</span>
+                    <div>
+                        <p style="font-size:0.85rem;font-weight:600;color:#2C2C2A;margin:0">Final Review</p>
+                        <p style="font-size:0.7rem;color:#888780;margin:2px 0 0">Confirm & submit for approval</p>
+                    </div>
+                </div>
+                <div style="background:#E1F5EE;border-radius:14px;padding:12px 16px;border:1px solid #9FE1CB;max-width:480px;width:100%;text-align:center">
+                    <p style="font-size:0.7rem;color:#085041;margin:0">You'll need a valid government-issued ID and a clear selfie. The process takes about 5 minutes.</p>
+                </div>
+            </div>
+
+            <PcButton Label="Start Verification" Variant="primary" OnClick="@(() => Step = 1)" />
+        }
+        else if (Step == 1)
+        {
+            <p style="font-size:0.85rem;font-weight:700;color:#2C2C2A;margin:0">Upload Government ID</p>
+            <p style="font-size:0.75rem;color:#888780;margin:0">Select your ID type and upload both sides</p>
+
+            <div style="display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:360px;min-height:360px;padding-right:4px">
+                <div style="display:flex;flex-direction:column;gap:6px;width:100%">
+                    <label for="idType" style="font-weight:600;font-size:0.75rem;color:#444441">ID Type</label>
+                    <select id="idType" @bind="@_idType" style="width:100%;padding:14px 16px;border:1.5px solid #D3D1C7;border-radius:14px;font-family:Poppins;font-size:0.85rem;color:#444441;background:white;outline:none;box-sizing:border-box;appearance:auto">
+                        <option value="" disabled>Select ID type</option>
+                        @foreach (var id in idTypes)
+                        {
+                            <option value="@id">@id</option>
+                        }
+                    </select>
+                </div>
+
+                <div>
+                    <div style="border:2px dashed #9FE1CB;border-radius:20px;padding:32px 20px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;background:#E1F5EE">
+                        <span style="font-size:1.8rem">📄</span>
+                        <p style="font-size:0.75rem;font-weight:600;color:#0F6E56;margin:0">Tap to Capture</p>
+                        <p style="font-size:0.65rem;color:#888780;margin:0">your ID</p>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:flex;gap:12px">
+                <PcButton Label="Back" Variant="ghost" OnClick="@(() => Step = 0)" />
+                <PcButton Label="Continue" Variant="primary" OnClick="@(() => Step = 2)" />
+            </div>
+        }
+        else if (Step == 2)
+        {
+            <p style="font-size:0.85rem;font-weight:700;color:#2C2C2A;margin:0">Take a Selfie</p>
+            <p style="font-size:0.75rem;color:#888780;margin:0">Clear face photo against neutral background</p>
+
+            <div style="display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:360px;min-height:360px;padding-right:4px">
+                <div style="border:2px dashed #9FE1CB;border-radius:20px;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;background:#E1F5EE">
+                    <span style="font-size:2rem">📷</span>
+                    <p style="font-size:0.8rem;font-weight:600;color:#0F6E56;margin:0">Tap to Capture</p>
+                    <p style="font-size:0.65rem;color:#888780;margin:0">Ensure good lighting and clear visibility</p>
+                </div>
+            </div>
+
+            <div style="display:flex;gap:12px">
+                <PcButton Label="Back" Variant="ghost" OnClick="@(() => Step = 1)" />
+                <PcButton Label="Continue" Variant="primary" OnClick="@(() => Step = 3)" />
+            </div>
+        }
+        else if (Step == 3)
+        {
+            <div style="display:flex;align-items:center;gap:6px">
+                <p style="font-size:0.85rem;font-weight:700;color:#2C2C2A;margin:0">Identity Verification</p>
+                <span style="font-size:1.1rem">🛡️</span>
+            </div>
+            <p style="font-size:0.7rem;color:#888780;margin:0">Help us verify your identity. All information is kept confidential.</p>
+
+            <div style="display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:360px;min-height:360px;padding-right:4px">
+                <div style="display:flex;flex-direction:column;gap:6px;width:100%">
+                    <label for="purposeSelect" style="font-weight:600;font-size:0.75rem;color:#444441">Why do you want to join a paluwagan group?</label>
+                    <select id="purposeSelect" @bind="@_purposeSelect" style="width:100%;padding:14px 16px;border:1.5px solid #D3D1C7;border-radius:14px;font-family:Poppins;font-size:0.85rem;color:#444441;background:white;outline:none;box-sizing:border-box;appearance:auto">
+                        <option value="" disabled>Select a purpose...</option>
+                        <option value="save-money">To save money regularly</option>
+                        <option value="emergency">To build an emergency fund</option>
+                        <option value="business">To fund my small business</option>
+                        <option value="education">To pay for education or tuition</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+
+                <PcInputField InputId="occupation" Label="Current Occupation" Icon="work" Placeholder="e.g. Teacher, Vendor, Driver" Value="@_occupation" ValueChanged="@((string v) => _occupation = v)" />
+
+                <PcInputField InputId="income" Label="Monthly Income" Icon="payments" Placeholder="₱0.00" Value="@_income" ValueChanged="@((string v) => _income = v)" />
+
+                <PcInputField InputId="facebookUrl" Label="Facebook Profile URL (optional)" Icon="public" Placeholder="https://facebook.com/yourprofile" Value="@_facebookUrl" ValueChanged="@((string v) => _facebookUrl = v)" />
+                <p style="font-size:0.65rem;color:#888780;margin:-8px 0 0">Helps handlers verify your real identity</p>
+
+                <div style="background:#E1F5EE;border-radius:14px;padding:12px;border:1px solid #9FE1CB">
+                    <p style="font-size:0.7rem;color:#085041;margin:0">⚠ This information helps prevent fraudulent activities. All data is kept confidential.</p>
+                </div>
+            </div>
+
+            <div style="display:flex;gap:12px">
+                <PcButton Label="Back" Variant="ghost" OnClick="@(() => Step = 2)" />
+                <PcButton Label="Continue" Variant="primary" OnClick="@(() => Step = 4)" />
+            </div>
+        }
+        else if (Step == 4)
+        {
+            <p style="font-size:0.85rem;font-weight:700;color:#2C2C2A;margin:0">Final Review</p>
+            <p style="font-size:0.75rem;color:#888780;margin:0">Please review your information before submitting</p>
+
+            <div style="display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:360px;min-height:360px;padding-right:4px">
+                <div style="background:#E1F5EE;border-radius:14px;padding:16px;border:1px solid #9FE1CB;display:flex;flex-direction:column;gap:8px">
+                    <div style="display:flex;justify-content:space-between;font-size:0.75rem">
+                        <span style="color:#888780">ID Type</span>
+                        <span style="color:#2C2C2A;font-weight:600">@(string.IsNullOrEmpty(_idType) ? "Not selected" : _idType)</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.75rem">
+                        <span style="color:#888780">Occupation</span>
+                        <span style="color:#2C2C2A;font-weight:600">@(string.IsNullOrEmpty(_occupation) ? "—" : _occupation)</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.75rem">
+                        <span style="color:#888780">Purpose</span>
+                        <span style="color:#2C2C2A;font-weight:600">@(string.IsNullOrEmpty(_purposeSelect) ? "—" : _purposeSelect)</span>
+                    </div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <input type="checkbox" id="agreeSubmit" @bind="@_agreeSubmit" style="accent-color:#0F6E56;width:18px;height:18px" />
+                    <label for="agreeSubmit" style="font-size:0.75rem;color:#444441">I confirm that all information above is accurate and complete</label>
+                </div>
+            </div>
+
+            <div style="display:flex;gap:12px">
+                <PcButton Label="Back" Variant="ghost" OnClick="@(() => Step = 3)" />
+                <PcButton Label="Submit for Approval" Variant="coral" OnClick="@SubmitVerification" Disabled="@(!_agreeSubmit)" />
+            </div>
+        }
+    </div>
+    </div>
+</div>
+
+@code {
+    [Inject] protected NavigationManager Nav { get; set; } = default!;
+
+    int Step = 0;
+    bool _isComplete;
+    string _idType = "";
+    string _purposeSelect = "";
+    string _occupation = "";
+    string _income = "";
+    string _facebookUrl = "";
+    bool _agreeSubmit;
+
+    void SubmitVerification()
+    {
+        _isComplete = true;
+    }
+}

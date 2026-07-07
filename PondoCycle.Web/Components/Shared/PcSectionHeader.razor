@@ -1,0 +1,15 @@
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <h3 style="margin:0;font-size:0.95rem;font-weight:700;color:#2C2C2A">@Title</h3>
+    @if (!string.IsNullOrEmpty(ActionLabel))
+    {
+        <button @onclick="OnAction" style="background:none;border:none;color:#0F6E56;font-weight:600;font-size:0.75rem;cursor:pointer">
+            @ActionLabel →
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string ActionLabel { get; set; } = "";
+    [Parameter] public EventCallback OnAction { get; set; }
+}

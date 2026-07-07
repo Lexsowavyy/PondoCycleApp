@@ -1,0 +1,77 @@
+@page "/handler/register"
+@layout BlankLayout
+
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F1EFE8;padding:20px">
+    <div style="width:100%;max-width:440px;background:#F5F5F5;border-radius:24px;overflow:hidden;border:1px solid #D3D1C7;box-shadow:0 4px 24px rgba(15,110,86,0.08)">
+        <div style="background:#04342C;padding:40px 20px 32px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
+            <img src="images/logo (2).png" alt="PondoCycle" width="72" height="72" style="object-fit:contain" />
+            <p style="color:white;font-size:1.3rem;font-weight:800;margin:4px 0">Create Account</p>
+            <div style="display:flex;gap:8px;margin-top:12px;width:100%;max-width:240px">
+                <div style="flex:1;height:4px;background:@(Step>=1 ? "#9FE1CB" : "rgba(255,255,255,0.25)");border-radius:999px"></div>
+                <div style="flex:1;height:4px;background:@(Step>=2 ? "#9FE1CB" : "rgba(255,255,255,0.25)");border-radius:999px"></div>
+            </div>
+        </div>
+
+    <div style="padding:24px 20px 20px;display:flex;flex-direction:column;gap:14px">
+        @if (Step == 1)
+        {
+            <p style="font-size:1rem;font-weight:700;color:#2C2C2A;margin:0">Account Details</p>
+            <PcInputField InputId="name" Label="Full Name" Icon="person" Placeholder="Juan Dela Cruz" AutoComplete="name" Value="@_name" ValueChanged="@((string v) => _name = v)" />
+            <PcInputField InputId="phone" Label="Phone Number" Icon="phone" Placeholder="09XXXXXXXXX" AutoComplete="tel" Value="@_phone" ValueChanged="@((string v) => _phone = v)" />
+            <PcInputField InputId="email" Label="Email" FieldType="email" Icon="email" Placeholder="juan@email.com" AutoComplete="email" Value="@_email" ValueChanged="@((string v) => _email = v)" />
+            <PcInputField InputId="password" Label="Password" FieldType="password" Icon="lock" Placeholder="Create a strong password" AutoComplete="new-password" Value="@_password" ValueChanged="@((string v) => _password = v)" />
+            <PcInputField InputId="confirmPassword" Label="Confirm Password" FieldType="password" Icon="lock" Placeholder="Confirm your password" AutoComplete="new-password" Value="@_confirmPassword" ValueChanged="@((string v) => _confirmPassword = v)" />
+            <MudProgressLinear Value="@_strength" Color="Color.Primary" Style="border-radius:999px;height:6px" title="Password strength" />
+            <PcButton Label="Continue" Variant="primary" OnClick="@GoToStep2" />
+        }
+        else
+        {
+            <p style="font-size:1rem;font-weight:700;color:#2C2C2A;margin:0">Terms & Agreements</p>
+            <div style="display:flex;align-items:center;gap:8px">
+                <input type="checkbox" id="agreeTerms" name="agreeTerms" @bind="@_agreeTerms" style="accent-color:#0F6E56;width:18px;height:18px" />
+                <label for="agreeTerms" style="font-size:0.8rem;color:#444441">I agree to the Terms of Service and Privacy Policy</label>
+            </div>
+            <div style="display:flex;gap:12px;margin-top:auto">
+                <PcButton Label="Back" Variant="ghost" OnClick="@GoToStep1" />
+                <PcButton Label="Create Account" Variant="coral" OnClick="@Register" IsLoading="@_loading" Disabled="@(!_agreeTerms)" />
+            </div>
+        }
+        <div style="display:flex;justify-content:center;gap:6px;margin-top:8px">
+            <a href="/register" style="color:#0F6E56;font-size:0.75rem;font-weight:600;text-decoration:none">Back to registration options</a>
+        </div>
+    </div>
+</div>
+</div>
+
+@code {
+    [Inject] protected AuthService Auth { get; set; } = default!;
+    [Inject] protected NavigationManager Nav { get; set; } = default!;
+
+    int Step = 1;
+    string _name = "";
+    string _phone = "";
+    string _email = "";
+    string _password = "";
+    string _confirmPassword = "";
+    bool _agreeTerms;
+    bool _loading;
+    int _strength = 40;
+
+    async Task GoToStep2() => Step = 2;
+    void GoToStep1() => Step = 1;
+
+    async Task Register()
+    {
+        _loading = true;
+        var handler = new Handler
+        {
+            FullName = _name,
+            Phone = _phone,
+            Email = _email,
+            PasswordHash = _password,
+        };
+        await Auth.RegisterHandler(handler);
+        _loading = false;
+        Nav.NavigateTo("/handler/verification");
+    }
+}

@@ -1,0 +1,355 @@
+@page "/handler/contributions"
+@layout HandlerLayout
+@implements IDisposable
+
+@{
+    var paid = Data.Contributions.Count(c => c.Status == "paid");
+    var pending = Data.Contributions.Count(c => c.Status == "pending");
+    var late = Data.Contributions.Count(c => c.Status == "late");
+    var collected = Data.Contributions.Where(c => c.Status == "paid").Sum(c => c.Amount);
+    var pendingAmt = Data.Contributions.Where(c => c.Status == "pending").Sum(c => c.Amount);
+    var lateAmt = Data.Contributions.Where(c => c.Status == "late").Sum(c => c.Amount);
+    var paymentsReceived = NS.GetAllPayments().ToList();
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">PondoCycle - Handler</p>
+        <h1 class="page-title">Payments</h1>
+    </div>
+    <div class="header-actions">
+        <span style="font-size:0.72rem;color:var(--slate);background:var(--teal-mist);padding:4px 12px;border-radius:999px;font-weight:600">@Data.Contributions.Count total</span>
+        <button class="btn-coral" @onclick="@(() => _showAdd = true)">
+            <span class="material-icons-outlined" style="font-size:16px">add</span>
+            Add Payment
+        </button>
+    </div>
+</div>
+
+<div class="page-body">
+    <div class="grid-4">
+        <div class="stat-card" style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div style="display:flex;flex-direction:column;gap:4px">
+                <div class="stat-icon bg-mist">
+                    <span class="material-icons-outlined" style="color:var(--teal-current);font-size:18px">check_circle</span>
+                </div>
+                <p class="stat-label" style="margin:0">Paid</p>
+            </div>
+            <p class="stat-value" style="margin:0;text-align:right;color:var(--success-text)">@paid</p>
+        </div>
+        <div class="stat-card" style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div style="display:flex;flex-direction:column;gap:4px">
+                <div class="stat-icon bg-mist">
+                    <span class="material-icons-outlined" style="color:var(--teal-current);font-size:18px">schedule</span>
+                </div>
+                <p class="stat-label" style="margin:0">Pending</p>
+            </div>
+            <p class="stat-value" style="margin:0;text-align:right;color:var(--warning-text)">@pending</p>
+        </div>
+        <div class="stat-card" style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div style="display:flex;flex-direction:column;gap:4px">
+                <div class="stat-icon bg-mist">
+                    <span class="material-icons-outlined" style="color:var(--teal-current);font-size:18px">error</span>
+                </div>
+                <p class="stat-label" style="margin:0">Late</p>
+            </div>
+            <p class="stat-value" style="margin:0;text-align:right;color:var(--error-text)">@late</p>
+        </div>
+        <div class="stat-card" style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div style="display:flex;flex-direction:column;gap:4px">
+                <div class="stat-icon bg-mist">
+                    <span class="material-icons-outlined" style="color:var(--teal-current);font-size:18px">payments</span>
+                </div>
+                <p class="stat-label" style="margin:0">Collected</p>
+            </div>
+            <p class="stat-value" style="margin:0;text-align:right;color:var(--teal-current)">₱@collected.ToString("N2")</p>
+        </div>
+    </div>
+
+    @if (paymentsReceived.Any())
+    {
+        <div class="card-mist">
+            <div class="flex items-center gap-8" style="margin-bottom:8px">
+                <span class="material-icons-outlined" style="color:var(--teal-deep);font-size:1.1rem">smartphone</span>
+                <p style="margin:0;font-weight:700;color:var(--teal-root);font-size:0.85rem">@paymentsReceived.Count Payment(s) Received</p>
+            </div>
+            @foreach (var p in paymentsReceived.Take(5))
+            {
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0">
+                    <div>
+                        <p style="margin:0;font-size:0.75rem;font-weight:600;color:var(--teal-root)">@p.MemberName</p>
+                        <p style="margin:0;font-size:0.6rem;color:var(--teal-abyss)">@p.GroupName · via @p.Method · @p.PaidAt.ToString("h:mm tt")</p>
+                    </div>
+                    <div style="text-align:right">
+                        <p style="margin:0;font-weight:700;color:var(--coral-ember);font-size:0.85rem">₱@p.Amount.ToString("N2")</p>
+                        <span class="@(p.Status == PaymentStatus.Processing ? "status-pending" : "status-paid")" style="font-size:0.6rem">@(p.Status == PaymentStatus.Processing ? "Processing" : "Confirmed")</span>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px" class="filter-pills">
+        <button style="padding:6px 16px;border-radius:999px;border:none;background:@(_filter == "all" ? "var(--teal-deep)" : "var(--teal-mist)");color:@(_filter == "all" ? "white" : "var(--teal-deep)");font-family:Poppins;font-size:0.72rem;font-weight:600;cursor:pointer" @onclick="@(() => _filter = "all")">All</button>
+        <button style="padding:6px 16px;border-radius:999px;border:none;background:@(_filter == "paid" ? "var(--success-text)" : "var(--success-bg)");color:@(_filter == "paid" ? "white" : "var(--success-text)");font-family:Poppins;font-size:0.72rem;font-weight:600;cursor:pointer" @onclick="@(() => _filter = "paid")">Paid (@paid)</button>
+        <button style="padding:6px 16px;border-radius:999px;border:none;background:@(_filter == "pending" ? "var(--warning-text)" : "var(--warning-bg)");color:@(_filter == "pending" ? "white" : "var(--warning-text)");font-family:Poppins;font-size:0.72rem;font-weight:600;cursor:pointer" @onclick="@(() => _filter = "pending")">Pending (@pending)</button>
+        <button style="padding:6px 16px;border-radius:999px;border:none;background:@(_filter == "late" ? "var(--error-text)" : "var(--error-bg)");color:@(_filter == "late" ? "white" : "var(--error-text)");font-family:Poppins;font-size:0.72rem;font-weight:600;cursor:pointer" @onclick="@(() => _filter = "late")">Late (@late)</button>
+        <button style="padding:6px 16px;border-radius:999px;border:1.5px solid var(--teal-current);background:@(_showAudit ? "var(--teal-mist)" : "transparent");color:var(--teal-deep);font-family:Poppins;font-size:0.72rem;font-weight:600;cursor:pointer" @onclick="@(() => _showAudit = !_showAudit)">
+            <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">history</span>
+            @(_showAudit ? "Hide" : "Show") Audit Trail
+        </button>
+        <button style="padding:6px 16px;border-radius:999px;border:none;background:var(--teal-mist);color:var(--teal-deep);font-family:Poppins;font-size:0.72rem;font-weight:600;cursor:pointer" @onclick="@(() => _showRemind = true)">
+            <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">notifications</span>
+            Send Reminders
+        </button>
+    </div>
+
+    <div class="data-table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Member</th>
+                    <th>Cycle</th>
+                    <th>Round</th>
+                    <th>Amount</th>
+                    <th>Method</th>
+                    <th>Mode</th>
+                    <th>Status</th>
+                    <th>Logged By</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in GetFilteredContributions())
+                {
+                    <tr>
+                        <td style="font-size:0.65rem;color:var(--slate)">
+                            @if (c.PaidAt.HasValue) { @c.PaidAt.Value.ToString("MMM d, h:mm tt") }
+                            else if (c.Status == "pending") { <span style="color:var(--warning-text)">—</span> }
+                            else { <span style="color:var(--error-text)">—</span> }
+                        </td>
+                        <td>
+                            <div class="table-member">
+                                <div class="table-avatar">@c.MemberName.Split(' ').Last().Substring(0,1)</div>
+                                <span style="font-weight:600">@c.MemberName</span>
+                            </div>
+                        </td>
+                        <td style="color:var(--slate);font-size:0.7rem">@c.CycleName</td>
+                        <td style="color:var(--slate)">Round @c.Round</td>
+                        <td style="font-weight:700">₱@c.Amount.ToString("N2")</td>
+                        <td style="font-size:0.7rem">@(!string.IsNullOrEmpty(c.PaymentMethod) ? c.PaymentMethod : "—")</td>
+                        <td style="font-size:0.7rem">@(!string.IsNullOrEmpty(c.PaymentMode) ? c.PaymentMode : "—")</td>
+                        <td><span class="@(c.Status == "paid" ? "status-paid" : c.Status == "pending" ? "status-pending" : "status-late")">@c.Status</span></td>
+                        <td><span class="status-pending" style="font-size:0.6rem">@c.LoggedBy</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (_showAudit)
+    {
+        <div class="card-white" style="margin-top:16px">
+            <p style="margin:0 0 12px;font-size:0.82rem;font-weight:700;color:var(--teal-root)">Payment Audit Log</p>
+            <div style="max-height:300px;overflow-y:auto">
+                @foreach (var c in Data.Contributions.Where(x => x.PaidAt.HasValue).OrderByDescending(x => x.PaidAt).Take(20))
+                {
+                    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--stone)">
+                        <span class="material-icons-outlined" style="color:var(--success-text);font-size:1rem">receipt_long</span>
+                        <div style="flex:1">
+                            <p style="margin:0;font-size:0.75rem;font-weight:600;color:var(--ink)">@c.MemberName · ₱@c.Amount.ToString("N2")</p>
+                            <p style="margin:0;font-size:0.6rem;color:var(--slate)">
+                                @(c.PaidAt.HasValue ? c.PaidAt.Value.ToString("MMM d, yyyy h:mm tt") : "—") ·
+                                @(!string.IsNullOrEmpty(c.PaymentMethod) ? c.PaymentMethod : "No method") ·
+                                @(!string.IsNullOrEmpty(c.PaymentMode) ? c.PaymentMode : "No mode") ·
+                                Logged by: @c.LoggedBy
+                                @if (!string.IsNullOrEmpty(c.Notes)) { <span>· "@c.Notes"</span> }
+                            </p>
+                        </div>
+                        <span class="status-paid" style="font-size:0.6rem">@c.CycleName</span>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@* Add Payment Slide Panel *@
+@if (_showAdd)
+{
+    <div class="panel-overlay" @onclick="@(() => _showAdd = false)" @onclick:stopPropagation="true"></div>
+    <div class="slide-panel">
+        <div class="panel-header">
+            <h3>Log Payment</h3>
+            <button class="close-btn" @onclick="@(() => _showAdd = false)">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:16px">
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Cycle</label>
+                <select @bind="@_payCycleId" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box">
+                    @foreach (var cy in Data.Cycles) { <option value="@cy.Id">@cy.Name</option> }
+                </select>
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Member</label>
+                <select @bind="@_payMemberId" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box">
+                    @foreach (var m in Data.Members) { <option value="@m.Id">@m.FullName</option> }
+                </select>
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Amount (₱)</label>
+                <input type="number" @bind="@_payAmount" placeholder="₱0.00" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Round #</label>
+                <input type="number" @bind="@_payRound" placeholder="1" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Payment Method</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    @foreach (var method in new[] { "GCash", "Maya", "Cash", "Bank Transfer" })
+                    {
+                        <button type="button" @onclick="@(() => _payMethod = method)" style="flex:1;padding:8px 12px;border-radius:10px;border:1.5px solid @(_payMethod == method ? "var(--teal-current)" : "var(--stone)");background:@(_payMethod == method ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.72rem;font-weight:600;cursor:pointer;min-width:60px">@method</button>
+                    }
+                </div>
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Payment Mode</label>
+                <div style="display:flex;gap:6px">
+                    @foreach (var mode in new[] { "online", "over-the-counter", "auto-debit" })
+                    {
+                        <button type="button" @onclick="@(() => _payMode = mode)" style="flex:1;padding:8px 12px;border-radius:10px;border:1.5px solid @(_payMode == mode ? "var(--teal-current)" : "var(--stone)");background:@(_payMode == mode ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.72rem;font-weight:600;cursor:pointer">@mode</button>
+                    }
+                </div>
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Notes (optional)</label>
+                <input type="text" @bind="@_payNotes" placeholder="Any remarks..." style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+        </div>
+        <div class="panel-footer">
+            <button class="btn-primary" @onclick="@SubmitPayment" style="width:100%">Log Payment</button>
+        </div>
+    </div>
+}
+
+@if (_showRemind)
+{
+    <div class="panel-overlay" @onclick="@(() => _showRemind = false)" @onclick:stopPropagation="true"></div>
+    <div class="slide-panel">
+        <div class="panel-header">
+            <h3>Send Reminders</h3>
+            <button class="close-btn" @onclick="@(() => _showRemind = false)">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:8px">
+            @foreach (var c in Data.Contributions.Where(x => x.Status == "pending").Take(5))
+            {
+                <div style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:var(--linen)">
+                    <span class="material-icons-outlined" style="color:@(c.DueDate < DateTime.Now ? "var(--error-text)" : "var(--warning-text)");font-size:1.2rem">@(c.DueDate < DateTime.Now ? "error" : "notifications")</span>
+                    <div style="flex:1">
+                        <p style="margin:0;font-size:0.8rem;font-weight:600;color:var(--ink)">@c.MemberName</p>
+                        <p style="margin:0;font-size:0.65rem;color:var(--slate)">@(c.DueDate < DateTime.Now ? "Overdue" : "3-day reminder")</p>
+                    </div>
+                    <p style="margin:0;font-weight:700;color:var(--coral-ember);font-size:0.8rem">₱@c.Amount.ToString("N2")</p>
+                </div>
+            }
+        </div>
+        <div class="panel-footer">
+            <button class="btn-coral" @onclick="@SendAllReminders" style="width:100%">Send All Reminders</button>
+        </div>
+    </div>
+}
+
+@code {
+    [Inject] protected MockDataService Data { get; set; } = default!;
+    [Inject] protected NotificationService NS { get; set; } = default!;
+    [Inject] protected NavigationManager Nav { get; set; } = default!;
+
+    string _filter = "all";
+    bool _showAdd;
+    bool _showRemind;
+    bool _showAudit;
+    string _payCycleId = "";
+    string _payMemberId = "";
+    decimal _payAmount = 1000;
+    int _payRound = 1;
+    string _payMethod = "GCash";
+    string _payMode = "online";
+    string _payNotes = "";
+
+    void SubmitPayment()
+    {
+        if (string.IsNullOrWhiteSpace(_payCycleId) || string.IsNullOrWhiteSpace(_payMemberId)) return;
+        var member = Data.Members.FirstOrDefault(m => m.Id == _payMemberId);
+        if (member == null) return;
+        var cycle = Data.Cycles.FirstOrDefault(c => c.Id == _payCycleId);
+        Data.Contributions.Add(new Contribution
+        {
+            Id = "ctb" + Guid.NewGuid().ToString("N")[..8],
+            CycleId = _payCycleId,
+            CycleName = cycle?.Name ?? "",
+            MemberId = _payMemberId,
+            MemberName = member.FullName,
+            Amount = _payAmount,
+            Status = "paid",
+            DueDate = DateTime.Now.AddDays(15),
+            HasInterest = false,
+            InterestAmount = 0,
+            PaidAt = DateTime.Now,
+            PaymentMethod = _payMethod,
+            PaymentMode = _payMode,
+            LoggedBy = "handler",
+            Notes = _payNotes,
+        });
+        member.TotalPaid += _payAmount;
+        _showAdd = false;
+        _payCycleId = "";
+        _payMemberId = "";
+        _payAmount = 1000;
+        _payRound = 1;
+        _payMethod = "GCash";
+        _payMode = "online";
+        _payNotes = "";
+    }
+
+    void SendAllReminders()
+    {
+        var pending = Data.Contributions.Where(x => x.Status == "pending").ToList();
+        foreach (var c in pending)
+        {
+            NS.SendReminder(new PaymentReminder
+            {
+                Id = $"rem_{Guid.NewGuid().ToString("N")[..8]}",
+                PaymentId = c.Id,
+                MemberName = c.MemberName,
+                GroupName = c.CycleName,
+                Amount = c.Amount,
+                DueDate = c.DueDate,
+                SentAt = DateTime.Now,
+                Type = c.DueDate < DateTime.Now ? "overdue" : "upcoming"
+            });
+        }
+        _showRemind = false;
+    }
+
+    List<Contribution> GetFilteredContributions()
+    {
+        var all = Data.Contributions.OrderByDescending(c => c.PaidAt ?? c.DueDate).ToList();
+        if (_filter == "all") return all;
+        return all.Where(c => c.Status == _filter).ToList();
+    }
+
+    protected override void OnInitialized()
+    {
+        NS.OnChange += StateHasChanged;
+    }
+
+    void IDisposable.Dispose()
+    {
+        NS.OnChange -= StateHasChanged;
+    }
+}

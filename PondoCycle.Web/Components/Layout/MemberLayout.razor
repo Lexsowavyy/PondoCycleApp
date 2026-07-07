@@ -1,0 +1,133 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Nav
+
+<div class="pc-layout">
+    <button class="sidebar-toggle" @onclick="ToggleSidebar">
+        <span class="material-icons-outlined" style="font-size:20px">@(_sidebarOpen ? "close" : "menu")</span>
+    </button>
+    @if (_sidebarOpen)
+    {
+        <div class="sidebar-overlay active" @onclick="CloseSidebar"></div>
+    }
+    <nav class="pc-sidebar @(_sidebarOpen ? "open" : "")">
+        <div class="sidebar-top">
+            <div class="sidebar-logo">
+                <img src="images/logo (2).png" alt="PondoCycle" />
+                <div class="logo-text">
+                    <p class="brand">PondoCycle</p>
+                    <p class="sub">Member Portal</p>
+                </div>
+            </div>
+        </div>
+        <div class="sidebar-nav">
+            @foreach (var tab in Tabs)
+            {
+                <div class="nav-item @(IsActive(tab.Path) ? "active" : "")" @onclick="() => Navigate(tab.Path)">
+                    <span class="material-icons-outlined nav-icon">@tab.Icon</span>
+                    <span class="nav-label">@tab.Label</span>
+                </div>
+            }
+        </div>
+        <div class="sidebar-bottom">
+            <div class="notif-item" @onclick="ToggleNotifications">
+                <span class="notif-icon material-icons-outlined">
+                    notifications
+                    @if (UnreadCount > 0)
+                    {
+                        <span class="notif-badge">@UnreadCount</span>
+                    }
+                </span>
+                <span>Notifications</span>
+            </div>
+            <div class="logout-item" @onclick="Logout">
+                <span class="material-icons-outlined" style="font-size:18px">logout</span>
+                <span>Logout</span>
+            </div>
+        </div>
+    </nav>
+
+    @if (ShowNotifications)
+    {
+        <div class="panel-overlay" @onclick="ToggleNotifications"></div>
+        <div class="slide-panel">
+            <div class="panel-header">
+                <h3>Notifications</h3>
+                <button class="close-btn" @onclick="ToggleNotifications">
+                    <span class="material-icons-outlined">close</span>
+                </button>
+            </div>
+            <div class="panel-body" style="display:flex;flex-direction:column;gap:8px">
+                @foreach (var n in Notifications)
+                {
+                    <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:14px;background:@(n.IsRead ? "transparent" : "var(--linen)");border:1px solid var(--stone)">
+                        <div style="width:36px;height:36px;border-radius:10px;background:var(--slate);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                            <span class="material-icons-outlined" style="font-size:16px;color:white">@n.Icon</span>
+                        </div>
+                        <div style="flex:1;min-width:0">
+                            <p style="margin:0;font-size:0.8rem;font-weight:700;color:var(--ink)">@n.Title</p>
+                            <p style="margin:2px 0 0;font-size:0.68rem;color:var(--slate)">@n.Description</p>
+                            <div style="margin-top:4px;display:flex;align-items:center;gap:6px">
+                                <span style="font-size:0.62rem;color:#B4B2A9">@n.Time</span>
+                                @if (!n.IsRead) { <span style="width:6px;height:6px;border-radius:3px;background:var(--char);display:inline-block"></span> }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="panel-footer" style="display:flex;flex-direction:column;gap:2px">
+                <button class="btn-outline" @onclick="ToggleNotifications" style="width:100%;font-size:0.75rem">Close</button>
+            </div>
+        </div>
+    }
+
+    <div class="pc-main">
+        <div class="pc-content">
+            @Body
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<(string Path, string Label, string Icon)> Tabs = new()
+    {
+        ("/member", "Dashboard", "dashboard"),
+        ("/member/browse", "Browse", "search"),
+        ("/member/payments", "Payments", "payments"),
+        ("/member/wellness", "Wellness", "spa"),
+        ("/member/profile", "Account", "person"),
+    };
+
+    bool _sidebarOpen;
+    bool ShowNotifications = false;
+    int UnreadCount => Notifications.Count(n => !n.IsRead);
+
+    List<MemberNotif> Notifications = new()
+    {
+        new() { Title = "Payment reminder", Description = "Barangay Paluwagan · Round 5 due in 2 days", Time = "1 hr ago", Icon = "schedule", IsRead = false },
+        new() { Title = "Payout scheduled", Description = "Your payout of ₱16,000 is on July 1, 2026", Time = "3 hrs ago", Icon = "payments", IsRead = false },
+        new() { Title = "Join request approved", Description = "Community Paluwagan — welcome aboard!", Time = "Yesterday", Icon = "check_circle", IsRead = true },
+    };
+
+    bool IsActive(string path)
+    {
+        var current = Nav.Uri.TrimEnd('/');
+        var target = path.TrimEnd('/');
+        if (target == "/member") return current == "/member" || current == "/member/home";
+        return current.StartsWith(target);
+    }
+
+    void ToggleSidebar() => _sidebarOpen = !_sidebarOpen;
+    void CloseSidebar() => _sidebarOpen = false;
+    void Navigate(string path) { _sidebarOpen = false; Nav.NavigateTo(path); }
+    void ToggleNotifications() => ShowNotifications = !ShowNotifications;
+    void Logout() { _sidebarOpen = false; Nav.NavigateTo("/member/login"); }
+
+    class MemberNotif
+    {
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string Time { get; set; } = "";
+        public string Icon { get; set; } = "notifications";
+        public bool IsRead { get; set; }
+    }
+}

@@ -1,0 +1,515 @@
+@page "/handler/cycles"
+@layout HandlerLayout
+
+@inject IJSRuntime JS
+@{
+    var total = Data.Cycles.Count;
+    var active = Data.Cycles.Count(c => c.Status == "active");
+    var completed = Data.Cycles.Count(c => c.Status == "completed");
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">PondoCycle - Handler</p>
+        <h1 class="page-title">Cycles</h1>
+    </div>
+    <div class="header-actions">
+        <button class="btn-coral" @onclick="@OpenNewCycle">
+            <span class="material-icons-outlined" style="font-size:16px">add</span>
+            New Cycle
+        </button>
+    </div>
+</div>
+
+<div class="page-body">
+    <div class="grid-4" style="margin-bottom:4px">
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:30px">savings</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">Total Cycles</p>
+            </div>
+            <p style="margin:0;font-size:1.4rem;font-weight:800;color:var(--ink);text-align:right">@total</p>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:30px">play_circle</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">Active</p>
+            </div>
+            <p style="margin:0;font-size:1.4rem;font-weight:800;color:var(--ink);text-align:right">@active</p>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:30px">check_circle</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">Completed</p>
+            </div>
+            <p style="margin:0;font-size:1.4rem;font-weight:800;color:var(--ink);text-align:right">@completed</p>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:30px">people</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">Total Members</p>
+            </div>
+            <p style="margin:0;font-size:1.4rem;font-weight:800;color:var(--ink);text-align:right">@Data.Members.Count</p>
+        </div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px;background:var(--surface);border-radius:16px;padding:12px 16px">
+        <div style="flex:1;min-width:160px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">filter_list</span>
+            <select @bind="@_statusFilter" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%;cursor:pointer">
+                <option value="all">All Status</option>
+                <option value="active">Active</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+            </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">calendar_today</span>
+            <select @bind="@_dateRange" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;cursor:pointer">
+                <option value="all">All Dates</option>
+                <option value="today">Today</option>
+                <option value="thisweek">This Week</option>
+                <option value="thismonth">This Month</option>
+                <option value="custom">Custom Range</option>
+            </select>
+        </div>
+        @if (_dateRange == "custom")
+        {
+            <div style="display:flex;align-items:center;gap:6px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+                <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">schedule</span>
+                <input type="datetime-local" @bind="@_customDateFrom" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:170px" />
+                <span style="color:var(--slate);font-size:0.75rem">to</span>
+                <input type="datetime-local" @bind="@_customDateTo" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:170px" />
+            </div>
+        }
+        <div style="flex:1;min-width:160px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">search</span>
+            <input type="text" @bind="@_searchQuery" placeholder="Search cycles..." style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%" />
+        </div>
+        @if (!string.IsNullOrWhiteSpace(_searchQuery) || _statusFilter != "all" || _dateRange != "all")
+        {
+            <button @onclick="@ClearFilters" style="background:none;border:1px solid var(--stone);border-radius:10px;padding:8px 12px;cursor:pointer;font-family:Poppins;font-size:0.75rem;color:var(--error-text);display:flex;align-items:center;gap:4px;white-space:nowrap">
+                <span class="material-icons-outlined" style="font-size:16px">close</span> Clear
+            </button>
+        }
+    </div>
+
+    <div class="grid-cycles">
+    @foreach (var cycle in FilteredCycles)
+    {
+        <div class="card-white" style="position:relative">
+            <div @onclick="@(() => Nav.NavigateTo($"/handler/cycles/{cycle.Id}"))" style="cursor:pointer">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;padding-right:32px">
+                    <div>
+                        <div style="display:flex;align-items:center;gap:6px">
+                            <span style="font-size:1.2rem">@(cycle.ProductType == "things" ? "🎁" : "💵")</span>
+                            <p style="margin:0;font-size:0.9rem;font-weight:700;color:var(--ink)">@cycle.Name</p>
+                        </div>
+                    </div>
+                    <span class="@(cycle.Status == "active" ? "status-paid" : cycle.Status == "completed" ? "status-pending" : "status-late")" style="font-size:0.65rem;white-space:nowrap">
+                        @cycle.Status
+                    </span>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+                    <div style="display:flex;align-items:center;gap:8px">
+                        <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">people</span>
+                        <div>
+                            <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Members</p>
+                            <p style="margin:0;font-size:0.85rem;font-weight:700;color:var(--ink)">@cycle.MemberCount</p>
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px">
+                        <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">payments</span>
+                        <div>
+                            <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Amount</p>
+                            <p style="margin:0;font-size:0.85rem;font-weight:700;color:var(--ink)">₱@cycle.ContributionAmount.ToString("N2")</p>
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px">
+                        <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">repeat</span>
+                        <div>
+                            <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Round</p>
+                            <p style="margin:0;font-size:0.85rem;font-weight:700;color:var(--teal-current)">@cycle.CurrentRound / @cycle.TotalRounds</p>
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px">
+                        <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">account_balance</span>
+                        <div>
+                            <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Total Fund</p>
+                            <p style="margin:0;font-size:0.85rem;font-weight:700;color:var(--ink)">₱@cycle.TotalFund.ToString("N2")</p>
+                        </div>
+                    </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--stone)">
+                    <p style="margin:0;font-size:0.65rem;color:var(--slate);font-weight:500">
+                        <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">schedule</span> @cycle.Frequency
+                    </p>
+                    <p style="margin:0;font-size:0.65rem;color:var(--slate);font-weight:500">
+                        <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">calendar_today</span> @cycle.StartDate.ToString("MMM dd")
+                    </p>
+                </div>
+            </div>
+            <div style="position:absolute;top:16px;right:16px">
+                <button @onclick="@(() => ToggleMenu(cycle.Id))" style="background:none;border:1px solid var(--stone);border-radius:8px;padding:6px;cursor:pointer;display:flex;align-items:center;justify-content:center" title="More actions">
+                    <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">more_vert</span>
+                </button>
+                @if (_openMenuId == cycle.Id)
+                {
+                    <div style="position:absolute;top:100%;right:0;margin-top:4px;background:white;border:1px solid var(--stone);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,0.12);z-index:100;min-width:150px;overflow:hidden;padding:6px">
+                        <button @onclick="@(() => { OpenEdit(cycle); _openMenuId = null; })" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;border:none;background:none;cursor:pointer;font-family:Poppins;font-size:0.78rem;color:var(--ink);text-align:left;border-radius:8px">
+                            <span class="material-icons-outlined" style="font-size:16px;color:var(--teal-current)">edit</span> Edit
+                        </button>
+                        <button @onclick="@(() => { _openMenuId = null; })" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;border:none;background:none;cursor:pointer;font-family:Poppins;font-size:0.78rem;color:var(--ink);text-align:left;border-radius:8px">
+                            <span class="material-icons-outlined" style="font-size:16px;color:var(--teal-current)">push_pin</span> Pin
+                        </button>
+                        <button @onclick="@(() => { _openMenuId = null; })" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;border:none;background:none;cursor:pointer;font-family:Poppins;font-size:0.78rem;color:var(--ink);text-align:left;border-radius:8px">
+                            <span class="material-icons-outlined" style="font-size:16px;color:var(--teal-current)">notifications_off</span> Mute
+                        </button>
+                        <button @onclick="@(() => { _openMenuId = null; })" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;border:none;background:none;cursor:pointer;font-family:Poppins;font-size:0.78rem;color:var(--ink);text-align:left;border-radius:8px">
+                            <span class="material-icons-outlined" style="font-size:16px;color:var(--teal-current)">archive</span> Archive
+                        </button>
+                        <div style="height:1px;background:var(--stone);margin:4px 0"></div>
+                        <button @onclick="@(() => { ConfirmDelete(cycle); _openMenuId = null; })" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;border:none;background:none;cursor:pointer;font-family:Poppins;font-size:0.78rem;color:var(--error-text);text-align:left;border-radius:8px">
+                            <span class="material-icons-outlined" style="font-size:16px">delete</span> Delete
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    </div>
+
+<div class="panel-overlay" @onclick="@CloseEdit" style="display:@(_showEdit ? "block" : "none")"></div>
+<div class="slide-panel" style="display:@(_showEdit ? "flex" : "none")">
+    <div class="panel-header">
+        <h3>Edit Cycle</h3>
+        <button class="close-btn" @onclick="@CloseEdit">
+            <span class="material-icons-outlined">close</span>
+        </button>
+    </div>
+    <div class="panel-body" style="display:flex;flex-direction:column;gap:16px">
+        <div>
+            <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Cycle Name</label>
+            <input type="text" @bind="@_editName" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+        </div>
+        <div>
+            <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Contribution Amount (₱)</label>
+            <input type="number" @bind="@_editAmount" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+        </div>
+        <div>
+            <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Total Rounds</label>
+            <input type="number" @bind="@_editRounds" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+        </div>
+        <div>
+            <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Frequency</label>
+            <div style="display:flex;gap:8px">
+                <button type="button" @onclick="@(() => _editFrequency = "weekly")" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid @(_editFrequency == "weekly" ? "var(--teal-current)" : "var(--stone)");background:@(_editFrequency == "weekly" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer">Weekly</button>
+                <button type="button" @onclick="@(() => _editFrequency = "biweekly")" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid @(_editFrequency == "biweekly" ? "var(--teal-current)" : "var(--stone)");background:@(_editFrequency == "biweekly" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer">Biweekly</button>
+                <button type="button" @onclick="@(() => _editFrequency = "monthly")" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid @(_editFrequency == "monthly" ? "var(--teal-current)" : "var(--stone)");background:@(_editFrequency == "monthly" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer">Monthly</button>
+            </div>
+        </div>
+        <div>
+            <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Payout Method</label>
+            <div style="display:flex;gap:8px">
+                <button type="button" @onclick="@(() => _editPayoutMethod = "random")" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid @(_editPayoutMethod == "random" ? "var(--teal-current)" : "var(--stone)");background:@(_editPayoutMethod == "random" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer">
+                    <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">casino</span> Random
+                </button>
+                <button type="button" @onclick="@(() => _editPayoutMethod = "manual")" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid @(_editPayoutMethod == "manual" ? "var(--teal-current)" : "var(--stone)");background:@(_editPayoutMethod == "manual" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer">
+                    <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">edit</span> Manual
+                </button>
+                <button type="button" @onclick="@(() => _editPayoutMethod = "consensus")" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid @(_editPayoutMethod == "consensus" ? "var(--teal-current)" : "var(--stone)");background:@(_editPayoutMethod == "consensus" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer">
+                    <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">how_to_vote</span> Consensus
+                </button>
+            </div>
+        </div>
+        <div>
+            <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Description</label>
+            <textarea @bind="@_editDescription" rows="2" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box;resize:none"></textarea>
+        </div>
+    </div>
+    <div class="panel-footer">
+        <button class="btn-primary" @onclick="@SaveEdit" style="width:100%">Save Changes</button>
+    </div>
+</div>
+
+<div class="panel-overlay" @onclick="@CloseDeleteConfirm" style="display:@(_showDeleteConfirm ? "block" : "none")"></div>
+<div class="slide-panel" style="display:@(_showDeleteConfirm ? "flex" : "none")">
+    <div class="panel-header">
+        <h3>Delete Cycle</h3>
+        <button class="close-btn" @onclick="@CloseDeleteConfirm">
+            <span class="material-icons-outlined">close</span>
+        </button>
+    </div>
+    <div class="panel-body" style="text-align:center;padding:24px">
+        <span class="material-icons-outlined" style="font-size:3rem;color:var(--error-text)">warning</span>
+        <p style="font-weight:700;font-size:1rem;color:var(--ink);margin:12px 0 4px">Delete "@_deleteTarget?.Name"?</p>
+        <p style="font-size:0.78rem;color:var(--slate);margin:0">This will permanently remove this cycle and all its contributions and payout orders. This action cannot be undone.</p>
+    </div>
+    <div class="panel-footer" style="display:flex;gap:8px">
+        <button class="btn-outline" @onclick="@CloseDeleteConfirm" style="flex:1">Cancel</button>
+        <button class="btn-coral" @onclick="@DeleteCycle" style="flex:1">Delete</button>
+    </div>
+</div>
+</div>
+
+<div class="panel-overlay" @onclick="@CloseNewCycle" style="display:@(_showNewCycle ? "block" : "none")"></div>
+<div class="slide-panel" style="display:@(_showNewCycle ? "flex" : "none")">
+    <div class="panel-header">
+        <h3>Add Cycle</h3>
+        <button class="close-btn" @onclick="@CloseNewCycle">
+            <span class="material-icons-outlined">close</span>
+        </button>
+    </div>
+    <div class="panel-body" style="display:flex;flex-direction:column;gap:16px">
+        <p style="margin:0;font-size:0.8rem;color:var(--slate);font-weight:500">Set up a new paluwagan cycle</p>
+
+        <div>
+            <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Product Type *</label>
+            <div style="display:flex;gap:8px">
+                <button type="button" @onclick="@(() => { _newProductType = "cash"; })" style="flex:1;padding:12px;border-radius:12px;border:1.5px solid @(_newProductType == "cash" ? "var(--teal-current)" : "var(--stone)");background:@(_newProductType == "cash" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px">
+                    <span style="font-size:1.4rem">💵</span>
+                    <span>Cash</span>
+                    <span style="font-size:0.6rem;color:var(--slate);font-weight:400">Money payout</span>
+                </button>
+                <button type="button" @onclick="@(() => { _newProductType = "things"; })" style="flex:1;padding:12px;border-radius:12px;border:1.5px solid @(_newProductType == "things" ? "var(--teal-current)" : "var(--stone)");background:@(_newProductType == "things" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px">
+                    <span style="font-size:1.4rem">🎁</span>
+                    <span>Things</span>
+                    <span style="font-size:0.6rem;color:var(--slate);font-weight:400">Goods / Items</span>
+                </button>
+            </div>
+        </div>
+
+        <div>
+            <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:flex;align-items:center;gap:6px">
+                <span>@(_newProductType == "things" ? "🎁" : "💵") @(_newProductType == "things" ? "Goods / Items Photo" : "Cash / Money Photo")</span>
+                <span style="font-size:0.6rem;color:var(--slate);font-weight:400">(optional)</span>
+            </label>
+            <div style="border:2px dashed @(!string.IsNullOrEmpty(_newCashPhoto) ? "var(--teal-current)" : "var(--stone)");border-radius:16px;padding:20px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;background:@(!string.IsNullOrEmpty(_newCashPhoto) ? "var(--teal-mist)" : "transparent");text-align:center" @onclick="@(() => JS.InvokeVoidAsync("PondoCycle.triggerClick", _photoInput))">
+                @if (!string.IsNullOrEmpty(_newCashPhoto))
+                {
+                    <img src="@_newCashPhoto" style="max-height:100px;max-width:100%;border-radius:8px;object-fit:contain" />
+                    <p style="margin:0;font-size:0.65rem;color:var(--teal-current);font-weight:600">Tap to change photo</p>
+                }
+                else
+                {
+                    <span style="font-size:2rem">@(_newProductType == "things" ? "🎁" : "📷")</span>
+                    <p style="margin:0;font-size:0.75rem;font-weight:600;color:var(--char)">@(_newProductType == "things" ? "Upload Items Photo" : "Upload Cash Photo")</p>
+                    <p style="margin:0;font-size:0.62rem;color:var(--slate)">@(_newProductType == "things" ? "Photo of goods/items for this group" : "Photo of money/bills for this group")</p>
+                }
+                <input type="file" accept="image/*" @ref="_photoInput" style="display:none" @onchange="@HandlePhotoUpload" />
+            </div>
+        </div>
+
+        @if (_newProductType == "things")
+        {
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Describe the Goods/Items</label>
+                <textarea @bind="@_newGoodsDescription" placeholder="e.g., groceries, appliances, school supplies..." rows="2" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box;resize:none"></textarea>
+            </div>
+        }
+
+        <div>
+            <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Cycle Name *</label>
+            <input type="text" @bind="@_newName" placeholder="e.g., Gabay Group 2025" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+        </div>
+
+        <div>
+            <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">@(_newProductType == "things" ? "Estimated Value per Turn (₱)" : "Contribution per Member (₱)") *</label>
+            <input type="number" @bind="@_newAmount" placeholder="2000" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+        </div>
+
+        <div>
+            <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Number of Slots / Members *</label>
+            <input type="number" @bind="@_newSlots" placeholder="10" min="2" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+        </div>
+
+        <div>
+            <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Start Date & Time *</label>
+            <input type="datetime-local" value="@_newStartDate?.ToString("yyyy-MM-ddTHH:mm")" @onchange="@((ChangeEventArgs e) => { _newStartDate = string.IsNullOrEmpty((string)e.Value!) ? null : DateTime.Parse((string)e.Value); })" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+        </div>
+
+        <div>
+            <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Frequency</label>
+            <div style="display:flex;gap:8px">
+                <button type="button" @onclick="@(() => _newFrequency = "weekly")" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid @(_newFrequency == "weekly" ? "var(--teal-current)" : "var(--stone)");background:@(_newFrequency == "weekly" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer">Weekly</button>
+                <button type="button" @onclick="@(() => _newFrequency = "biweekly")" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid @(_newFrequency == "biweekly" ? "var(--teal-current)" : "var(--stone)");background:@(_newFrequency == "biweekly" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer">Biweekly</button>
+                <button type="button" @onclick="@(() => _newFrequency = "monthly")" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid @(_newFrequency == "monthly" ? "var(--teal-current)" : "var(--stone)");background:@(_newFrequency == "monthly" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer">Monthly</button>
+            </div>
+        </div>
+    </div>
+    <div class="panel-footer">
+        <button class="btn-primary" @onclick="@CreateCycle" style="width:100%">Create Cycle</button>
+    </div>
+</div>
+
+@code {
+    [Inject] protected MockDataService Data { get; set; } = default!;
+    [Inject] protected NavigationManager Nav { get; set; } = default!;
+
+    bool _showNewCycle;
+    string _newProductType = "cash";
+    string _newCashPhoto = "";
+    ElementReference _photoInput;
+    string _newName = "";
+    decimal _newAmount = 0;
+    int _newSlots = 0;
+    DateTime? _newStartDate = null;
+    string _newFrequency = "";
+    string _newGoodsDescription = "";
+
+    bool _showEdit;
+    Cycle? _editTarget;
+    string _editName = "";
+    decimal _editAmount;
+    int _editRounds;
+    string _editFrequency = "weekly";
+    string _editPayoutMethod = "random";
+    string _editDescription = "";
+
+    bool _showDeleteConfirm;
+    Cycle? _deleteTarget;
+    string? _openMenuId;
+
+    string _searchQuery = "";
+    string _statusFilter = "all";
+    string _dateRange = "all";
+    DateTime? _customDateFrom;
+    DateTime? _customDateTo;
+
+    IEnumerable<Cycle> FilteredCycles =>
+        Data.Cycles.Where(c =>
+            (string.IsNullOrWhiteSpace(_searchQuery) || c.Name.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)) &&
+            (_statusFilter == "all" || c.Status == _statusFilter) &&
+            (_dateRange == "all" || (_dateRange == "today" && c.StartDate.Date == DateTime.Today) ||
+             (_dateRange == "thisweek" && c.StartDate >= StartOfWeek() && c.StartDate <= StartOfWeek().AddDays(7)) ||
+             (_dateRange == "thismonth" && c.StartDate.Year == DateTime.Today.Year && c.StartDate.Month == DateTime.Today.Month) ||
+             (_dateRange == "custom" && (!_customDateFrom.HasValue || c.StartDate >= _customDateFrom.Value) && (!_customDateTo.HasValue || c.StartDate <= _customDateTo.Value)))
+        ).OrderByDescending(c => c.StartDate);
+
+    static DateTime StartOfWeek()
+    {
+        var today = DateTime.Today;
+        var diff = (7 + (today.DayOfWeek - DayOfWeek.Monday)) % 7;
+        return today.AddDays(-diff);
+    }
+
+    void ClearFilters()
+    {
+        _searchQuery = "";
+        _statusFilter = "all";
+        _dateRange = "all";
+        _customDateFrom = null;
+        _customDateTo = null;
+    }
+
+    void ToggleMenu(string cycleId)
+    {
+        _openMenuId = _openMenuId == cycleId ? null : cycleId;
+    }
+
+    async Task OpenNewCycle()
+    {
+        _showNewCycle = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    async Task CloseNewCycle()
+    {
+        _showNewCycle = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    async Task HandlePhotoUpload(ChangeEventArgs e)
+    {
+        _newCashPhoto = await JS.InvokeAsync<string>("PondoCycle.readFileAsBase64", _photoInput);
+        StateHasChanged();
+    }
+
+    void CreateCycle()
+    {
+        var cycleId = "c" + Guid.NewGuid().ToString("N")[..8];
+        var slots = _newSlots > 0 ? _newSlots : 2;
+        var startDate = _newStartDate ?? DateTime.Today;
+        Data.Cycles.Add(new PondoCycle.Services.Models.Cycle
+        {
+            Id = cycleId,
+            Name = _newName,
+            ContributionAmount = _newAmount,
+            TotalRounds = slots,
+            CurrentRound = 1,
+            MemberCount = slots,
+            TotalFund = slots * _newAmount,
+            Status = "active",
+            StartDate = startDate,
+            Frequency = _newFrequency,
+            IsClosedGroup = true,
+            InviteCode = Data.GenerateInviteCode(),
+            PayoutMethod = "random",
+            Description = _newProductType == "things" ? _newGoodsDescription : "",
+            ProductType = _newProductType,
+            CashPhotoBase64 = _newCashPhoto,
+        });
+        _showNewCycle = false;
+        _newProductType = "cash";
+        _newCashPhoto = "";
+        _newName = "";
+        _newAmount = 0;
+        _newSlots = 0;
+        _newStartDate = null;
+        _newFrequency = "";
+        _newGoodsDescription = "";
+    }
+
+    void OpenEdit(Cycle cycle)
+    {
+        _editTarget = cycle;
+        _editName = cycle.Name;
+        _editAmount = cycle.ContributionAmount;
+        _editRounds = cycle.TotalRounds;
+        _editFrequency = cycle.Frequency;
+        _editPayoutMethod = cycle.PayoutMethod;
+        _editDescription = cycle.Description ?? "";
+        _showEdit = true;
+    }
+
+    void CloseEdit()
+    {
+        _showEdit = false;
+        _editTarget = null;
+    }
+
+    void SaveEdit()
+    {
+        if (_editTarget == null || string.IsNullOrWhiteSpace(_editName)) return;
+        _editTarget.Name = _editName;
+        _editTarget.ContributionAmount = _editAmount;
+        _editTarget.TotalRounds = _editRounds;
+        _editTarget.Frequency = _editFrequency;
+        _editTarget.PayoutMethod = _editPayoutMethod;
+        _editTarget.Description = _editDescription;
+        _showEdit = false;
+        _editTarget = null;
+    }
+
+    void ConfirmDelete(Cycle cycle)
+    {
+        _deleteTarget = cycle;
+        _showDeleteConfirm = true;
+    }
+
+    void CloseDeleteConfirm()
+    {
+        _showDeleteConfirm = false;
+        _deleteTarget = null;
+    }
+
+    void DeleteCycle()
+    {
+        if (_deleteTarget == null) return;
+        Data.Cycles.Remove(_deleteTarget);
+        Data.Contributions.RemoveAll(c => c.CycleId == _deleteTarget.Id);
+        Data.PayoutOrders.RemoveAll(p => p.CycleId == _deleteTarget.Id);
+        _showDeleteConfirm = false;
+        _deleteTarget = null;
+    }
+}

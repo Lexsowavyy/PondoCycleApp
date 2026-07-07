@@ -1,0 +1,36 @@
+<div @onclick="() => OnSelect.InvokeAsync(Method)"
+  style="border-radius:20px; padding:16px; display:flex; align-items:center; gap:12px;
+         border: 2px solid @(IsSelected ? GetActiveColor() : "transparent");
+         background: @(IsSelected ? GetActiveColor() : GetBg());
+         cursor:pointer; transition:all 0.2s;">
+  <div style="width:48px;height:48px;border-radius:14px;
+              background:@(IsSelected ? "rgba(255,255,255,0.2)" : "#fff");
+              display:flex;align-items:center;justify-content:center;
+              font-size:1.5rem;">
+    @(Method == PaymentMethod.GCash ? "💚" : "🌿")
+  </div>
+  <div style="flex:1">
+    <p style="margin:0;color:@(IsSelected?"#fff":"#04342C");font-weight:700">@Method.ToString()</p>
+    <p style="margin:0;color:@(IsSelected?"rgba(255,255,255,0.7)":"#888780");font-size:0.7rem;margin-top:2px">
+      @(Method == PaymentMethod.GCash ? "Send instantly via GCash e-wallet"
+                                      : "Pay securely through Maya")
+    </p>
+  </div>
+  @if (IsSelected) { <span style="color:#9FE1CB;font-weight:700">✓</span> }
+</div>
+
+@code {
+    [Parameter] public PaymentMethod Method { get; set; }
+    [Parameter] public bool IsSelected { get; set; }
+    [Parameter] public EventCallback<PaymentMethod> OnSelect { get; set; }
+
+    string GetActiveColor()
+    {
+        return Method == PaymentMethod.GCash ? "#0F6E56" : "#04342C";
+    }
+
+    string GetBg()
+    {
+        return Method == PaymentMethod.GCash ? "#E1F5EE" : "#F1EFE8";
+    }
+}

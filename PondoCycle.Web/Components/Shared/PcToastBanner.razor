@@ -1,0 +1,32 @@
+@if (IsVisible)
+{
+    <div style="position:fixed;top:16px;left:50%;transform:translateX(-50%);max-width:390px;width:calc(100% - 32px);z-index:9999;"
+         class="slide-in-top">
+        <div style="background:#04342C;border-radius:16px;padding:16px;display:flex;gap:12px;box-shadow:0 8px 24px rgba(4,52,44,0.4)">
+            <div style="width:40px;height:40px;border-radius:12px;background:#1D9E75;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:white;font-weight:700">✓</div>
+            <div style="flex:1;min-width:0">
+                <p style="margin:0;color:#9FE1CB;font-size:0.7rem;font-weight:700">PAYMENT SENT ✓</p>
+                <p style="margin:0;color:white;font-size:0.75rem;margin-top:4px;line-height:1.5">
+                    @GetMessage()
+                </p>
+            </div>
+            <button @onclick="OnDismiss" style="background:none;border:none;color:rgba(255,255,255,0.5);cursor:pointer;font-size:1.1rem;padding:4px;flex-shrink:0">✕</button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public string MemberName { get; set; } = "";
+    [Parameter] public string Amount { get; set; } = "";
+    [Parameter] public string GroupName { get; set; } = "";
+    [Parameter] public PaymentMethod Method { get; set; }
+    [Parameter] public EventCallback OnDismiss { get; set; }
+
+    string GetMessage()
+    {
+        if (Method == PaymentMethod.GCash)
+            return $"Thank you, {MemberName}! \ud83c\udf89 Your {Amount} payment to {GroupName} has been sent via GCash. Your handler has been notified.";
+        return $"Payment received, {MemberName}! \ud83d\udc9a You've successfully sent {Amount} to {GroupName} through Maya. Great job staying on track!";
+    }
+}

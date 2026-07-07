@@ -1,0 +1,26 @@
+<span class="status-@Status.ToLower()">@GetLabel()</span>
+
+@code {
+    [Parameter] public string Status { get; set; } = "";
+
+    string GetLabel()
+    {
+        return Status.ToLower() switch
+        {
+            "paid" => "Paid ✓",
+            "confirmed" => "Confirmed ✓",
+            "processing" => "Processing",
+            "pending" => "Pending",
+            "late" => "Late ⚠",
+            "overdue" => "Overdue",
+            "open" => "Open",
+            "closed" => "Closed",
+            "full" => "Full",
+            "active" => "Active",
+            "completed" => "Completed",
+            "approved" => "Approved ✓",
+            "rejected" => "Rejected",
+            _ => Status
+        };
+    }
+}

@@ -1,0 +1,157 @@
+@page "/member"
+@page "/member/home"
+@layout MemberLayout
+@inject AuthService Auth
+
+@{
+    var memberId = !string.IsNullOrEmpty(Auth.CurrentMemberId) ? Auth.CurrentMemberId : "m1";
+    var member = Data.Members.FirstOrDefault(m => m.Id == memberId);
+    if (member == null) return;
+    var payments = Data.CustomerPayments.Where(p => p.MemberId == member.Id).ToList();
+    var paidCount = payments.Count(p => p.Status == "paid");
+    var pendingCount = payments.Count(p => p.Status == "pending");
+    var lateCount = payments.Count(p => p.Status == "late");
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">PondoCycle - Member</p>
+        <h1 class="page-title">Dashboard</h1>
+    </div>
+    <div class="header-actions">
+        <span style="font-size:0.78rem;color:var(--teal-current);background:var(--teal-mist);padding:8px 16px;border-radius:12px;font-weight:600;display:flex;align-items:center;gap:6px">
+            <span class="material-icons-outlined" style="font-size:16px">verified</span>
+            Reliability @member.ReliabilityScore%
+        </span>
+        <button class="btn-header btn-header-coral" @onclick="@(() => Nav.NavigateTo("/member/payments"))">
+            <span class="material-icons-outlined" style="font-size:16px">payments</span>
+            Pay Now
+        </button>
+    </div>
+</div>
+
+<div class="page-body">
+  <div class="grid-4">
+    <div class="stat-card" style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="stat-icon bg-mist">
+          <span class="material-icons-outlined" style="color:var(--teal-current);font-size:18px">payments</span>
+        </div>
+        <p class="stat-label" style="margin:0">Total Paid</p>
+      </div>
+      <p class="stat-value" style="margin:0;text-align:right;color:var(--success-text)">₱@member.TotalPaid.ToString("N2")</p>
+    </div>
+    <div class="stat-card" style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="stat-icon bg-mist">
+          <span class="material-icons-outlined" style="color:var(--teal-current);font-size:18px">schedule</span>
+        </div>
+        <p class="stat-label" style="margin:0">Pending</p>
+      </div>
+      <p class="stat-value" style="margin:0;text-align:right;color:var(--warning-text)">₱@member.TotalPending.ToString("N2")</p>
+    </div>
+    <div class="stat-card" style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="stat-icon bg-mist">
+          <span class="material-icons-outlined" style="color:var(--teal-current);font-size:18px">error</span>
+        </div>
+        <p class="stat-label" style="margin:0">Late</p>
+      </div>
+      <p class="stat-value" style="margin:0;text-align:right;color:var(--error-text)">₱@member.TotalLate.ToString("N2")</p>
+    </div>
+    <div class="stat-card" style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="stat-icon" style="width:40px;height:40px;border-radius:12px;background:@(member.ReliabilityScore >= 70 ? "var(--teal-mist)" : "var(--error-bg)");display:flex;align-items:center;justify-content:center">
+          <span class="material-icons-outlined" style="color:@(member.ReliabilityScore >= 70 ? "var(--teal-current)" : "var(--coral-ember)");font-size:18px">trending_up</span>
+        </div>
+        <p class="stat-label" style="margin:0">Payment Rate</p>
+      </div>
+      <p class="stat-value" style="margin:0;text-align:right;color:@(member.ReliabilityScore >= 70 ? "var(--teal-current)" : "var(--coral-ember)")">@member.ReliabilityScore%</p>
+    </div>
+  </div>
+
+  @if (pendingCount > 0 || lateCount > 0)
+  {
+    <div class="alert-bar" style="background:var(--warning-bg);border-color:#FDE68A">
+      <span class="material-icons-outlined" style="color:var(--warning-text);font-size:1.2rem">notifications</span>
+      <p style="color:#92400E">You have @(pendingCount + lateCount) outstanding payment@(pendingCount + lateCount > 1 ? "s" : "") — please settle soon</p>
+      <button class="btn-coral" style="min-width:0;padding:7px 16px;font-size:0.72rem" @onclick="@(() => Nav.NavigateTo("/member/payments"))">View All</button>
+    </div>
+  }
+
+  <div class="grid-trend-payout">
+    <div class="card-white">
+      <div class="widget-header">
+        <h3>Payment History</h3>
+        <span class="widget-link" @onclick="@(() => Nav.NavigateTo("/member/payments"))">See All →</span>
+      </div>
+      <div class="data-table-wrap" style="box-shadow:none;border:1px solid var(--linen)">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th>Handler</th>
+              <th>Round</th>
+              <th>Amount</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var p in payments.Take(5))
+            {
+              <tr>
+                <td style="font-weight:600">@p.GroupName</td>
+                <td style="color:var(--slate)">@p.HandlerName</td>
+                <td style="color:var(--slate)">Round @p.Round</td>
+                <td style="font-weight:700">₱@p.Amount.ToString("N2")</td>
+                <td><span class="@(p.Status == "paid" ? "status-paid" : p.Status == "late" ? "status-late" : "status-pending")">@p.Status</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card-dark" style="padding:24px;display:flex;flex-direction:column;justify-content:center">
+      <p style="margin:0;font-size:0.62rem;color:var(--teal-foam);font-weight:600;text-transform:uppercase;letter-spacing:0.04em">Upcoming Payout</p>
+      <p style="margin:8px 0 0;font-size:2rem;font-weight:800;color:var(--coral-ember);line-height:1">₱16,000.00</p>
+      <p style="margin:8px 0 0;font-size:0.78rem;color:var(--teal-foam)">Barangay Paluwagan</p>
+      <p style="margin:4px 0 0;font-size:0.68rem;color:rgba(255,255,255,0.45)">Round 5 · July 1, 2026</p>
+      <button class="btn-outline" style="margin-top:16px;min-width:0;padding:8px 18px;font-size:0.75rem;width:fit-content" @onclick="@(() => Nav.NavigateTo("/member/payments"))">Track Payout →</button>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card-white">
+      <div class="widget-header">
+        <h3>My Groups</h3>
+        <span class="widget-link" @onclick="@(() => Nav.NavigateTo("/member/browse"))">Browse More</span>
+      </div>
+      @foreach (var g in Data.PublicGroups.Take(3))
+      {
+        <div class="list-row" style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/member/groups/{g.Id}"))">
+          <div class="list-row-icon">
+            <span class="material-icons-outlined" style="color:var(--teal-deep);font-size:16px">groups</span>
+          </div>
+          <div style="flex:1;min-width:0">
+            <p style="margin:0;font-size:0.78rem;font-weight:600;color:var(--ink)">@g.Name</p>
+            <p style="margin:2px 0 0;font-size:0.65rem;color:var(--slate)">@g.HandlerName · ₱@g.ContributionAmount.ToString("N2")/@g.CycleFrequency</p>
+          </div>
+          <span class="@(g.Status == "active" ? "status-paid" : "status-pending")" style="font-size:0.62rem">@g.Status</span>
+        </div>
+      }
+    </div>
+    <div class="card-success-rate" style="min-height:auto;padding:28px 24px">
+      <p style="margin:0;font-size:0.62rem;color:var(--teal-foam);font-weight:600;text-transform:uppercase;letter-spacing:0.04em">Reliability Score</p>
+      <p class="rate-value">@member.ReliabilityScore%</p>
+      <div class="rate-bar">
+        <div class="rate-bar-fill" style="width:@member.ReliabilityScore%"></div>
+      </div>
+      <p style="margin:0;font-size:0.62rem;color:rgba(255,255,255,0.45)">@(member.ReliabilityScore >= 70 ? "Excellent standing" : "Needs improvement")</p>
+    </div>
+  </div>
+</div>
+
+@code {
+    [Inject] protected MockDataService Data { get; set; } = default!;
+    [Inject] protected NavigationManager Nav { get; set; } = default!;
+}

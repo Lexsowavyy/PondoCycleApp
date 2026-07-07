@@ -1,0 +1,76 @@
+@page "/handler/join-requests"
+@layout HandlerLayout
+@implements IDisposable
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">PondoCycle - Handler</p>
+        <h1 class="page-title">Join Requests</h1>
+    </div>
+    <div class="header-actions">
+        <span style="font-size:0.72rem;color:var(--teal-current);background:var(--teal-mist);padding:4px 12px;border-radius:999px;font-weight:600">
+            @JRS.PendingCount pending
+        </span>
+    </div>
+</div>
+
+<div class="page-body">
+    @if (JRS.GetAll().Count == 0)
+    {
+        <div style="text-align:center;padding:60px 20px">
+            <span class="material-icons-outlined" style="font-size:3rem;color:var(--teal-foam)">person_add</span>
+            <p style="color:var(--slate);font-size:0.85rem;margin:8px 0 0">No join requests yet</p>
+        </div>
+    }
+
+    @foreach (var r in JRS.GetAll())
+    {
+        <div class="card-white" style="padding:16px">
+            <div class="flex items-center" style="gap:12px;margin-bottom:@(r.Status == "pending" ? "12px" : "0")">
+                <div style="width:44px;height:44px;border-radius:12px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;color:var(--teal-deep);font-weight:700;font-size:1rem;flex-shrink:0">
+                    @r.CustomerName[0]
+                </div>
+                <div style="flex:1;min-width:0">
+                    <p style="margin:0;font-weight:600;font-size:0.85rem;color:var(--ink)">@r.CustomerName</p>
+                    <p style="margin:2px 0 0;font-size:0.65rem;color:var(--slate)">@r.GroupName · @r.SubmittedAt.ToString("MMM d, yyyy")</p>
+                    <p style="margin:2px 0 0;font-size:0.62rem;color:var(--teal-current)">@r.Employment · ₱@r.Income.ToString("N2")/mo · @r.Purpose</p>
+                </div>
+                <span class="@(r.Status == "pending" ? "status-pending" : r.Status == "approved" ? "status-paid" : "status-late")" style="font-size:0.65rem">@r.Status</span>
+            </div>
+            @if (r.Status == "pending")
+            {
+                <div style="display:flex;gap:10px">
+                    <button style="flex:1;background:var(--teal-current);color:white;border:none;border-radius:12px;padding:10px;font-family:Poppins;font-size:0.8rem;font-weight:600;cursor:pointer" @onclick="@(() => JRS.Approve(r.Id))">
+                        Approve
+                    </button>
+                    <button style="flex:1;background:transparent;color:var(--error-text);border:1px solid var(--error-text);border-radius:12px;padding:10px;font-family:Poppins;font-size:0.8rem;font-weight:600;cursor:pointer" @onclick="@(() => JRS.Reject(r.Id))">
+                        Reject
+                    </button>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Inject] protected JoinRequestService JRS { get; set; } = default!;
+    [Inject] protected MockDataService Data { get; set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        if (JRS.GetAll().Count == 0)
+        {
+            JRS.Seed(new List<JoinRequest>
+            {
+                new JoinRequest { Id = "jr1", CustomerId = "m9", CustomerName = "Rosa Mercado", GroupId = "pg1", GroupName = "Community Paluwagan", HandlerId = "h1", Employment = "Vendor", Income = 15000, IdType = "Driver's License", Purpose = "Save for business expansion", Status = "pending", SubmittedAt = DateTime.Now.AddDays(-1) },
+                new JoinRequest { Id = "jr2", CustomerId = "m10", CustomerName = "Benjie Santos", GroupId = "pg2", GroupName = "Small Business Circle", HandlerId = "h1", Employment = "Sari-sari Store Owner", Income = 25000, IdType = "Passport", Purpose = "Capital for inventory", Status = "pending", SubmittedAt = DateTime.Now.AddDays(-2) }
+            });
+        }
+        JRS.OnChange += StateHasChanged;
+    }
+
+    void IDisposable.Dispose()
+    {
+        JRS.OnChange -= StateHasChanged;
+    }
+}

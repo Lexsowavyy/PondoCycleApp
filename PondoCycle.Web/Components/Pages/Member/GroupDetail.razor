@@ -1,0 +1,152 @@
+@page "/member/groups/{Id}"
+@layout MemberLayout
+
+@{
+    if (group == null) { <p style="padding:20px;color:var(--slate)">Group not found.</p> return; }
+}
+
+<div class="page-header">
+    <div class="flex items-center" style="gap:10px">
+        <button @onclick="@(() => Nav.NavigateTo("/member/browse"))" style="background:none;border:none;cursor:pointer;padding:4px">
+            <span class="material-icons-outlined" style="font-size:1.3rem;color:var(--teal-root)">arrow_back</span>
+        </button>
+        <div>
+            <p class="breadcrumb">PondoCycle - Member</p>
+            <h1 class="page-title">@group.Name</h1>
+        </div>
+    </div>
+    <div class="header-actions">
+        <span class="@(group.Status == "active" ? "status-paid" : "status-pending")">@group.Status</span>
+    </div>
+</div>
+
+<div class="page-body">
+    <div class="card-white">
+        <p style="margin:0 0 8px;font-weight:700;color:var(--teal-root);font-size:0.85rem">About this Group</p>
+        <p style="margin:0;font-size:0.8rem;color:var(--char);line-height:1.6">@group.Description</p>
+    </div>
+
+    <div class="grid-2" style="grid-template-columns:1fr 1fr">
+        <div class="card-dark" style="display:flex;justify-content:space-between;align-items:flex-start;padding:20px">
+            <div>
+                <p style="margin:0;font-size:0.6rem;color:var(--teal-foam);font-weight:600;text-transform:uppercase">Contribution</p>
+                <p style="margin:2px 0 0;font-size:0.65rem;color:var(--teal-foam)">per @group.CycleFrequency</p>
+            </div>
+            <p style="margin:0;font-size:1.6rem;font-weight:800;color:white;text-align:right">₱@group.ContributionAmount.ToString("N2")</p>
+        </div>
+        <div class="card-dark" style="display:flex;justify-content:space-between;align-items:flex-start;padding:20px">
+            <p style="margin:0;font-size:0.6rem;color:var(--teal-foam);font-weight:600;text-transform:uppercase">Total Rounds</p>
+            <p style="margin:0;font-size:1.6rem;font-weight:800;color:white;text-align:right">@group.TotalRounds</p>
+        </div>
+    </div>
+
+    <div class="grid-2" style="grid-template-columns:1fr 1fr;gap:16px">
+        <div class="card-white" style="display:flex;justify-content:space-between;align-items:flex-start;padding:16px 20px;border-left:4px solid var(--teal-current)">
+            <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:600">MEMBERS</p>
+            <p style="margin:0;font-size:1.5rem;font-weight:800;color:var(--ink);text-align:right">@group.MembersCount</p>
+        </div>
+        <div class="card-white" style="display:flex;justify-content:space-between;align-items:flex-start;padding:16px 20px;border-left:4px solid var(--coral-ember)">
+            <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:600">SLOTS OPEN</p>
+            <p style="margin:0;font-size:1.5rem;font-weight:800;color:var(--coral-ember);text-align:right">@group.SlotsAvailable</p>
+        </div>
+    </div>
+
+    <div class="card-mist">
+        <div class="flex items-center gap-8">
+            <span class="material-icons-outlined" style="color:var(--teal-deep);font-size:1.1rem">verified</span>
+            <p style="margin:0;font-weight:600;color:var(--teal-root);font-size:0.8rem">Verified Handler</p>
+        </div>
+        <p style="margin:4px 0 0;font-size:0.72rem;color:var(--teal-abyss)">@group.HandlerName has handled @Data.Cycles.Count active cycles with @Data.Handlers.First().TotalMembers members.</p>
+    </div>
+
+    @if (group.SlotsAvailable > 0)
+    {
+        <button class="btn-coral" @onclick="@(() => _showJoin = true)" style="width:100%">Join This Group</button>
+    }
+    else
+    {
+        <div style="background:var(--error-bg);border-radius:16px;padding:12px;text-align:center;border:1px solid #FCA5A5">
+            <p style="margin:0;font-size:0.8rem;color:var(--error-text);font-weight:600">This group is currently full</p>
+        </div>
+    }
+</div>
+
+@if (_showJoin)
+{
+    <div class="panel-overlay" @onclick="@(() => _showJoin = false)" @onclick:stopPropagation="true"></div>
+    <div class="slide-panel">
+        <div class="panel-header">
+            <h3>Join @group?.Name</h3>
+            <button class="close-btn" @onclick="@(() => _showJoin = false)">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:16px">
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Employment</label>
+                <input type="text" placeholder="e.g. Vendor, Employee" @bind="@_employment" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Monthly Income</label>
+                <input type="text" placeholder="₱0.00" @bind="@_income" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">ID Type</label>
+                <select @bind="@_idType" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface)">
+                    <option value="">Select ID type</option>
+                    <option value="Passport">Passport</option>
+                    <option value="Driver's License">Driver's License</option>
+                    <option value="UMID">UMID</option>
+                    <option value="National ID">National ID</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Purpose</label>
+                <textarea @bind="@_purpose" placeholder="Why do you want to join this group?" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;min-height:80px;resize:none;box-sizing:border-box"></textarea>
+            </div>
+        </div>
+        <div class="panel-footer">
+            <button class="btn-primary" @onclick="@SubmitRequest" style="width:100%">Submit Request</button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [Inject] protected MockDataService Data { get; set; } = default!;
+    [Inject] protected JoinRequestService JRS { get; set; } = default!;
+    [Inject] protected NavigationManager Nav { get; set; } = default!;
+
+    bool _showJoin;
+    string _employment = "";
+    string _income = "";
+    string _idType = "";
+    string _purpose = "";
+
+    PublicGroup? group;
+
+    protected override void OnInitialized()
+    {
+        group = Data.PublicGroups.FirstOrDefault(g => g.Id == Id);
+    }
+
+    void SubmitRequest()
+    {
+        JRS.Add(new JoinRequest
+        {
+            Id = $"jr_{DateTime.Now.Ticks}",
+            CustomerId = "m1",
+            CustomerName = "Sofia Bautista",
+            GroupId = group?.Id ?? "",
+            GroupName = group?.Name ?? "",
+            HandlerId = "h1",
+            Employment = _employment,
+            Income = decimal.TryParse(_income.Replace("₱","").Replace(",",""), out var inc) ? inc : 0,
+            IdType = _idType,
+            Purpose = _purpose,
+            Status = "pending",
+            SubmittedAt = DateTime.Now
+        });
+        _showJoin = false;
+    }
+}

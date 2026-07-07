@@ -1,0 +1,27 @@
+<button @onclick="OnClick" disabled="@(IsLoading || Disabled)"
+  style="@GetStyle() width:100%; padding:14px 20px; border-radius:16px;
+         font-family:Poppins; font-weight:700; font-size:0.9rem;
+         display:flex; align-items:center; justify-content:center; gap:8px;
+         border:none; cursor:pointer; transition:opacity 0.2s;
+         @(Disabled ? "opacity:0.5;" : "")">
+  @if (IsLoading) { <span class="spinner" /> } else { @Label }
+</button>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public EventCallback OnClick { get; set; }
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public string Variant { get; set; } = "primary";
+    [Parameter] public bool Disabled { get; set; }
+
+    string GetStyle()
+    {
+        return Variant switch
+        {
+            "coral" => "background:#D85A30; color:white; box-shadow:0 4px 16px rgba(216,90,48,0.35);",
+            "outline" => "background:transparent; border:1.5px solid #9FE1CB; color:#0F6E56; box-shadow:none;",
+            "ghost" => "background:#E1F5EE; color:#0F6E56; box-shadow:none;",
+            _ => "background:#0F6E56; color:white; box-shadow:0 4px 16px rgba(15,110,86,0.3);"
+        };
+    }
+}

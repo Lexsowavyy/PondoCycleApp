@@ -1,0 +1,138 @@
+@page "/member/browse"
+@layout MemberLayout
+@inject MockDataService Data
+@inject JoinRequestService JRS
+@inject NavigationManager Nav
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">PondoCycle - Member</p>
+        <h1 class="page-title">Browse Groups</h1>
+    </div>
+    <div class="header-actions">
+        <span style="font-size:0.72rem;color:var(--slate);background:var(--teal-mist);padding:4px 12px;border-radius:999px;font-weight:600">@Data.PublicGroups.Count groups</span>
+    </div>
+</div>
+
+<div class="page-body">
+    <div class="search-field">
+        <span class="material-icons-outlined search-icon">search</span>
+        <input type="text" @bind="@_search" placeholder="Search groups..." />
+    </div>
+
+    <div class="filter-pills">
+        <button style="padding:6px 16px;border-radius:999px;border:none;background:var(--teal-deep);color:white;font-family:Poppins;font-size:0.72rem;font-weight:600;cursor:pointer">All</button>
+        <button style="padding:6px 16px;border-radius:999px;border:none;background:var(--teal-mist);color:var(--teal-deep);font-family:Poppins;font-size:0.72rem;font-weight:600;cursor:pointer">Weekly</button>
+        <button style="padding:6px 16px;border-radius:999px;border:none;background:var(--teal-mist);color:var(--teal-deep);font-family:Poppins;font-size:0.72rem;font-weight:600;cursor:pointer">Bi-Weekly</button>
+        <button style="padding:6px 16px;border-radius:999px;border:none;background:var(--teal-mist);color:var(--teal-deep);font-family:Poppins;font-size:0.72rem;font-weight:600;cursor:pointer">Monthly</button>
+    </div>
+
+    <div class="grid-groups">
+    @foreach (var g in Data.PublicGroups.Where(x => string.IsNullOrEmpty(_search) || x.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)))
+    {
+        <div class="card-white" @onclick="@(() => Nav.NavigateTo($"/member/groups/{g.Id}"))" style="cursor:pointer">
+            <div class="flex items-center justify-between" style="margin-bottom:8px">
+                <div class="flex items-center gap-6">
+                    <p style="margin:0;font-weight:700;font-size:0.9rem;color:var(--ink)">@g.Name</p>
+                    @if (g.IsPromoted)
+                    {
+                        <span style="background:var(--coral-ember);color:white;font-size:0.5rem;padding:2px 6px;border-radius:999px;font-weight:700">PROMOTED</span>
+                    }
+                </div>
+                <span class="@(g.Status == "active" ? "status-paid" : "status-pending")" style="font-size:0.65rem">@g.Status</span>
+            </div>
+            <p style="margin:0 0 8px;font-size:0.7rem;color:var(--slate)">@g.HandlerName · @g.Location</p>
+            <p style="margin:0 0 10px;font-size:0.7rem;color:var(--char)">@g.Description</p>
+            <div class="flex gap-16">
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:600">CONTRIBUTION</p>
+                    <p style="margin:2px 0 0;font-size:0.85rem;font-weight:700;color:var(--coral-ember)">₱@g.ContributionAmount.ToString("N2")</p>
+                </div>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:600">MEMBERS</p>
+                    <p style="margin:2px 0 0;font-size:0.85rem;font-weight:700;color:var(--ink)">@g.MembersCount / @(g.MembersCount + g.SlotsAvailable)</p>
+                </div>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:600">FREQUENCY</p>
+                    <p style="margin:2px 0 0;font-size:0.85rem;font-weight:700;color:var(--ink)">@g.CycleFrequency</p>
+                </div>
+            </div>
+            @if (g.SlotsAvailable > 0)
+            {
+                <button class="btn-primary" @onclick="@(() => _showJoin = true)" style="margin-top:10px;width:100%">
+                    Join Group →
+                </button>
+            }
+        </div>
+    }
+    </div>
+</div>
+
+@if (_showJoin)
+{
+    <div class="panel-overlay" @onclick="@(() => _showJoin = false)" @onclick:stopPropagation="true"></div>
+    <div class="slide-panel">
+        <div class="panel-header">
+            <h3>Join Request</h3>
+            <button class="close-btn" @onclick="@(() => _showJoin = false)">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:16px">
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Employment</label>
+                <input type="text" placeholder="e.g. Vendor, Employee" @bind="@_employment" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Monthly Income</label>
+                <input type="text" placeholder="₱0.00" @bind="@_income" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">ID Type</label>
+                <select @bind="@_idType" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface)">
+                    <option value="">Select ID type</option>
+                    <option value="Passport">Passport</option>
+                    <option value="Driver's License">Driver's License</option>
+                    <option value="UMID">UMID</option>
+                    <option value="National ID">National ID</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Purpose</label>
+                <textarea @bind="@_purpose" placeholder="Why do you want to join?" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;min-height:80px;resize:none;box-sizing:border-box"></textarea>
+            </div>
+        </div>
+        <div class="panel-footer">
+            <button class="btn-primary" @onclick="@SubmitRequest" style="width:100%">Submit Request</button>
+        </div>
+    </div>
+}
+
+@code {
+    string _search = "";
+    bool _showJoin;
+    string _employment = "";
+    string _income = "";
+    string _idType = "";
+    string _purpose = "";
+
+    void SubmitRequest()
+    {
+        JRS.Add(new JoinRequest
+        {
+            Id = $"jr_{DateTime.Now.Ticks}",
+            CustomerId = "m1",
+            CustomerName = "Sofia Bautista",
+            GroupId = "pg1",
+            GroupName = "Community Paluwagan",
+            HandlerId = "h1",
+            Employment = _employment,
+            Income = decimal.TryParse(_income.Replace("₱","").Replace(",",""), out var inc) ? inc : 0,
+            IdType = _idType,
+            Purpose = _purpose,
+            Status = "pending",
+            SubmittedAt = DateTime.Now
+        });
+        _showJoin = false;
+    }
+}

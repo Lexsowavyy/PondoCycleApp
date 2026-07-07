@@ -1,0 +1,26 @@
+# IDE
+.vs/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Build
+bin/
+obj/
+packages/
+*.nupkg
+
+# Runtime
+*.log
+*.err
+startup*.err
+startup*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# .NET
+*.userprefs

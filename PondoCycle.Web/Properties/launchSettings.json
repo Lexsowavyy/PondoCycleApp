@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "PondoCycle.Web": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "handler",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "http://localhost:5299"
+    }
+  }
+}

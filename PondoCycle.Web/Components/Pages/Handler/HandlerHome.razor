@@ -1,0 +1,337 @@
+@page "/handler"
+@layout HandlerLayout
+@inject NavigationManager Nav
+@inject MockDataService Data
+@inject NotificationService NS
+@inject JoinRequestService JRS
+@inject IJSRuntime JS
+@inject RiskAnalysisService RiskSvc
+
+@{
+    var activeCycles = Data.Cycles.Where(c => c.Status == "active").ToList();
+    var paidCount = Data.Contributions.Count(c => c.Status == "paid");
+    var pendingContrib = Data.Contributions.Count(c => c.Status == "pending");
+    var lateCount = Data.Contributions.Count(c => c.Status == "late");
+    var totalContribs = paidCount + pendingContrib + lateCount;
+    var outstanding = totalContribs - paidCount;
+    var totalOverdue = lateCount + pendingContrib;
+    var pendingRequests = JRS.PendingCount > 0 ? JRS.PendingCount : 2;
+    var totalFunds = activeCycles.Sum(c => c.TotalFund);
+    var successRate = totalContribs > 0 ? paidCount * 100 / totalContribs : 0;
+    var nextCycle = activeCycles.FirstOrDefault();
+    var topMembers = Data.Members.OrderByDescending(x => x.ReliabilityScore).Take(5).ToList();
+    var excellent = Data.Members.Count(m => m.ReliabilityScore >= 80);
+    var good = Data.Members.Count(m => m.ReliabilityScore >= 60 && m.ReliabilityScore < 80);
+    var fair = Data.Members.Count(m => m.ReliabilityScore >= 40 && m.ReliabilityScore < 60);
+    var atRisk = Data.Members.Count(m => m.ReliabilityScore < 40);
+    var behaviorTotal = excellent + good + fair + atRisk;
+    var excellentPct = behaviorTotal > 0 ? excellent * 100 / behaviorTotal : 0;
+    var riskDist = RiskSvc.GetRiskDistribution();
+    var riskCritical = riskDist.GetValueOrDefault("critical", 0);
+    var riskHigh = riskDist.GetValueOrDefault("high", 0);
+    var riskModerate = riskDist.GetValueOrDefault("moderate", 0);
+    var riskLow = riskDist.GetValueOrDefault("low", 0);
+    var highRiskMembers = RiskSvc.GetHighRiskMembers(60).Take(3).ToList();
+    var totalRisk = riskCritical + riskHigh + riskModerate + riskLow;
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">PondoCycle - Handler</p>
+        <h1 class="page-title">Dashboard</h1>
+    </div>
+    <div class="header-actions">
+        <button class="btn-header btn-header-teal" @onclick="NavJoinRequests">
+            <span class="material-icons-outlined" style="font-size:16px">description</span>
+            @pendingRequests Join Request@(pendingRequests > 1 ? "s" : "")
+        </button>
+        <button class="btn-header btn-header-coral" @onclick="@(() => Nav.NavigateTo("/handler/cycles"))">
+            <span class="material-icons-outlined" style="font-size:16px">add</span>
+            Add Cycle
+        </button>
+    </div>
+</div>
+
+<div class="page-body">
+
+    @if (totalOverdue > 0)
+    {
+        <div class="alert-bar">
+            <span class="material-icons-outlined" style="color:var(--error-text);font-size:1.2rem">warning_amber</span>
+            <p>@totalOverdue Overdue Payment@(totalOverdue > 1 ? "s" : "") (@lateCount late · @pendingContrib pending)</p>
+            <button class="btn-coral" style="min-width:0;padding:7px 16px;font-size:0.72rem" @onclick="@(() => Nav.NavigateTo("/handler/contributions"))">View All</button>
+        </div>
+    }
+
+    <div class="grid-4">
+        <div class="card-dark funds-card">
+            <div>
+                <p style="margin:0;color:var(--teal-foam);font-size:0.68rem;font-weight:600;letter-spacing:0.04em">TOTAL FUNDS POOLED</p>
+                <p class="funds-amount">₱@totalFunds.ToString("N2")</p>
+                <p class="funds-sub">@activeCycles.Count active cycle@(activeCycles.Count != 1 ? "s" : "")</p>
+            </div>
+            <div class="flex gap-8">
+                <button class="btn-coral" style="min-width:0;padding:8px 18px;font-size:0.75rem" @onclick="@(() => Nav.NavigateTo("/handler/contributions"))">Collect</button>
+                <button class="btn-outline" style="min-width:0;padding:8px 18px;font-size:0.75rem" @onclick="@(() => Nav.NavigateTo("/handler/cycles"))">Release</button>
+            </div>
+        </div>
+
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <div class="stat-icon bg-mist">
+                    <span class="material-icons-outlined" style="color:var(--teal-current);font-size:18px">sync</span>
+                </div>
+                <p class="stat-label" style="margin:0">Active Cycles</p>
+                <p class="stat-sub">(@activeCycles.Count total)</p>
+            </div>
+            <p class="stat-num">@activeCycles.Count</p>
+        </div>
+
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <div class="stat-icon bg-mist">
+                    <span class="material-icons-outlined" style="color:#3B82F6;font-size:18px">group</span>
+                </div>
+                <p class="stat-label" style="margin:0">Total Members</p>
+                <p class="stat-sub">(@Data.Members.Count enrolled)</p>
+            </div>
+            <p class="stat-num">@Data.Members.Count</p>
+        </div>
+
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <div class="stat-icon" style="width:40px;height:40px;border-radius:12px;background:var(--error-bg);display:flex;align-items:center;justify-content:center">
+                    <span class="material-icons-outlined" style="color:var(--coral-ember);font-size:18px">trending_up</span>
+                </div>
+                <p class="stat-label" style="margin:0">Payment Rate</p>
+                <p class="stat-sub">(@paidCount paid / @lateCount late)</p>
+            </div>
+            <p class="stat-num" style="color:var(--coral-ember)">@successRate%</p>
+        </div>
+    </div>
+
+    <div class="grid-dashboard-charts">
+        <div class="card-white">
+            <p class="chart-card-title">Payment Status</p>
+            <div class="donut-layout">
+                <div class="donut-chart">
+                    <div id="paymentDonutChart" style="height:170px"></div>
+                </div>
+                <div class="chart-legend">
+                    <div class="chart-legend-item">
+                        <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:#059669"></span>Paid</span>
+                        <span class="count">@paidCount</span>
+                    </div>
+                    <div class="chart-legend-item">
+                        <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:#D97706"></span>Pending</span>
+                        <span class="count">@pendingContrib</span>
+                    </div>
+                    <div class="chart-legend-item">
+                        <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:#DC2626"></span>Late</span>
+                        <span class="count">@lateCount</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-white">
+            <p class="chart-card-title">Monthly Collections</p>
+            <div id="monthlyBarChart" style="height:170px"></div>
+            <p style="margin:8px 0 0;text-align:center;font-size:0.68rem;color:var(--teal-current);font-weight:600">↑ 28% vs last month</p>
+        </div>
+
+        <div class="card-success-rate">
+            <p style="margin:0;font-size:0.62rem;color:var(--teal-foam);font-weight:600;text-transform:uppercase;letter-spacing:0.04em">Payment Success Rate</p>
+            <p class="rate-value">@successRate%</p>
+            <div class="rate-bar">
+                <div class="rate-bar-fill" style="width:@successRate%"></div>
+            </div>
+            <p class="rate-sub">@paidCount paid · @outstanding outstanding</p>
+            @if (successRate < 70)
+            {
+                <p class="rate-warning">Needs attention</p>
+            }
+        </div>
+    </div>
+
+    <div class="grid-trend-payout">
+        <div class="card-white">
+            <div class="widget-header">
+                <h3>Collection Trend</h3>
+                <span style="font-size:0.65rem;color:var(--teal-current);font-weight:600;background:var(--teal-mist);padding:3px 12px;border-radius:999px">↑ 28% vs last month</span>
+            </div>
+            <p style="margin:0 0 12px;font-size:0.72rem;color:var(--slate)">6-month collection performance across all cycles</p>
+            <div id="collectionAreaChart" style="height:210px"></div>
+        </div>
+
+        <div class="card-dark payout-card">
+            <p style="margin:0;font-size:0.62rem;color:var(--teal-foam);font-weight:600;text-transform:uppercase;letter-spacing:0.04em">Next Payout</p>
+            @{
+                var allPayouts = Data.PayoutOrders.Where(p => p.Status == "pending").OrderBy(p => p.OrderIndex).ToList();
+                var nextPayout = allPayouts.FirstOrDefault();
+            }
+            @if (nextPayout != null)
+            {
+                <p class="payout-amount">₱@((nextCycle?.ContributionAmount * (nextCycle?.MemberCount ?? 5) ?? 10000).ToString("N2"))</p>
+                <p class="payout-name">@nextPayout.MemberName</p>
+                <p class="payout-date">Round @nextPayout.Round · @nextPayout.AssignmentMethod</p>
+                <div class="payout-meta">
+                    <span class="payout-group">@nextPayout.CycleName</span>
+                    <span class="badge-today" style="margin-left:auto">@(nextPayout.Status == "pending" ? "Next up!" : "Paid")</span>
+                </div>
+            }
+            else
+            {
+                <p class="payout-amount">₱@((nextCycle?.ContributionAmount * (nextCycle?.MemberCount ?? 5) ?? 10000).ToString("N2"))</p>
+                <p class="payout-name">@(Data.Members.FirstOrDefault()?.FullName ?? "—")</p>
+                <p class="payout-date">@(DateTime.Now.ToString("MMMM d, yyyy"))</p>
+                <div class="payout-meta">
+                    <span class="payout-group">@(nextCycle?.Name ?? "No active cycle")</span>
+                    <span class="badge-today" style="margin-left:auto">Pending</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="grid-dashboard-bottom">
+        <div class="card-white">
+            <div class="widget-header">
+                <h3>Top Performers</h3>
+                <span class="widget-link" @onclick="@(() => Nav.NavigateTo("/handler/members"))">View All</span>
+            </div>
+            @for (int i = 0; i < topMembers.Count; i++)
+            {
+                var m = topMembers[i];
+                var barColor = m.ReliabilityScore >= 80 ? "var(--teal-current)" : m.ReliabilityScore >= 60 ? "var(--coral-ember)" : "#DC2626";
+                <div class="list-row">
+                    <span style="flex:1;font-size:0.78rem;font-weight:600;color:var(--ink)">@m.FullName.Split(' ').First()</span>
+                    <div class="performer-bar">
+                        <div class="performer-bar-fill" style="width:@m.ReliabilityScore%;background:@barColor"></div>
+                    </div>
+                    <span style="font-size:0.72rem;font-weight:700;color:var(--teal-root);min-width:28px;text-align:right">@m.ReliabilityScore</span>
+                </div>
+            }
+        </div>
+
+        <div class="card-white">
+            <div class="widget-header">
+                <h3>Behavior Scores</h3>
+            </div>
+            <p style="margin:0 0 10px;font-size:0.65rem;color:var(--slate)">Fuzzy Logic Classification</p>
+            <div class="behavior-grid">
+                <div class="behavior-cell" style="background:var(--success-bg)">
+                    <p class="num" style="color:var(--success-text)">@excellent</p>
+                    <p class="lbl" style="color:var(--success-text)">Excellent</p>
+                </div>
+                <div class="behavior-cell" style="background:var(--teal-mist)">
+                    <p class="num" style="color:var(--teal-deep)">@good</p>
+                    <p class="lbl" style="color:var(--teal-deep)">Good</p>
+                </div>
+                <div class="behavior-cell" style="background:var(--warning-bg)">
+                    <p class="num" style="color:var(--warning-text)">@fair</p>
+                    <p class="lbl" style="color:var(--warning-text)">Fair</p>
+                </div>
+                <div class="behavior-cell" style="background:var(--error-bg)">
+                    <p class="num" style="color:var(--error-text)">@atRisk</p>
+                    <p class="lbl" style="color:var(--error-text)">At Risk</p>
+                </div>
+            </div>
+            <div id="behaviorRadialChart" style="height:90px"></div>
+        </div>
+
+        <div class="card-white">
+            <div class="widget-header">
+                <h3>Risk Overview</h3>
+                <span class="widget-link" @onclick="@(() => Nav.NavigateTo("/handler/risk"))">View All →</span>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:12px;height:32px;border-radius:10px;overflow:hidden">
+                @if (riskLow > 0) { <div style="flex:@(riskLow);background:var(--teal-current);display:flex;align-items:center;justify-content:center;font-size:0.55rem;color:white;font-weight:600">@riskLow</div> }
+                @if (riskModerate > 0) { <div style="flex:@(riskModerate);background:var(--warning-text);display:flex;align-items:center;justify-content:center;font-size:0.55rem;color:white;font-weight:600">@riskModerate</div> }
+                @if (riskHigh > 0) { <div style="flex:@(riskHigh);background:var(--coral-ember);display:flex;align-items:center;justify-content:center;font-size:0.55rem;color:white;font-weight:600">@riskHigh</div> }
+                @if (riskCritical > 0) { <div style="flex:@(riskCritical);background:var(--error-text);display:flex;align-items:center;justify-content:center;font-size:0.55rem;color:white;font-weight:600">@riskCritical</div> }
+            </div>
+            @if (highRiskMembers.Count > 0)
+            {
+                <p style="margin:0 0 8px;font-size:0.65rem;font-weight:600;color:var(--error-text)">High-Risk Members</p>
+                @foreach (var r in highRiskMembers)
+                {
+                    <div class="list-row" style="cursor:pointer" @onclick="@(() => Nav.NavigateTo("/handler/risk"))">
+                        <div style="width:8px;height:8px;border-radius:4px;background:@(r.RiskLevel == "critical" ? "var(--error-text)" : "var(--coral-ember)");flex-shrink:0"></div>
+                        <span style="flex:1;font-size:0.75rem;font-weight:600;color:var(--ink)">@r.MemberName</span>
+                        <span style="font-size:0.65rem;font-weight:700;color:var(--coral-ember)">@r.OverallRiskScore.ToString("F1")</span>
+                    </div>
+                }
+            }
+            else
+            {
+                <p style="margin:0;font-size:0.72rem;color:var(--teal-current);font-weight:600">No high-risk members</p>
+            }
+        </div>
+
+        <div class="card-white">
+            <div class="widget-header">
+                <h3>Active Cycles</h3>
+                <span class="widget-link" @onclick="@(() => Nav.NavigateTo("/handler/cycles"))">View All →</span>
+            </div>
+            @foreach (var cycle in activeCycles.Take(3))
+            {
+                var pct = cycle.TotalRounds > 0 ? (int)((double)cycle.CurrentRound / cycle.TotalRounds * 100) : 0;
+                <div class="list-row">
+                    <div class="list-row-icon">
+                        <span class="material-icons-outlined" style="color:var(--teal-deep);font-size:16px">savings</span>
+                    </div>
+                    <div style="flex:1;min-width:0">
+                        <p style="margin:0;font-size:0.78rem;font-weight:600;color:var(--ink)">@cycle.Name</p>
+                        <div class="table-progress" style="width:100%;margin-top:6px">
+                            <div class="table-progress-fill" style="width:@pct%"></div>
+                        </div>
+                    </div>
+                    <div style="text-align:right;min-width:72px">
+                        <p style="margin:0;font-size:0.72rem;font-weight:700;color:var(--coral-ember)">₱@cycle.TotalFund.ToString("N2")</p>
+                        <p style="margin:2px 0 0;font-size:0.62rem;color:var(--slate)">@pct% · @cycle.Frequency · @cycle.PayoutMethod</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+</div>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Task.Delay(200);
+            await RenderCharts();
+        }
+    }
+
+    async Task RenderCharts()
+    {
+        var paid = Data.Contributions.Count(c => c.Status == "paid");
+        var pending = Data.Contributions.Count(c => c.Status == "pending");
+        var late = Data.Contributions.Count(c => c.Status == "late");
+        var excellent = Data.Members.Count(m => m.ReliabilityScore >= 80);
+        var good = Data.Members.Count(m => m.ReliabilityScore >= 60 && m.ReliabilityScore < 80);
+        var fair = Data.Members.Count(m => m.ReliabilityScore >= 40 && m.ReliabilityScore < 60);
+        var atRisk = Data.Members.Count(m => m.ReliabilityScore < 40);
+        var total = excellent + good + fair + atRisk;
+        var excellentPct = total > 0 ? excellent * 100 / total : 0;
+
+        var j = (object o) => System.Text.Json.JsonSerializer.Serialize(o);
+
+        await JS.InvokeVoidAsync("eval", "Apex ? 1 : 0");
+        await Task.Delay(50);
+
+        await JS.InvokeVoidAsync("eval", "new ApexCharts(document.querySelector('#paymentDonutChart'), " + j(new { chart = new { type = "donut", height = 170, toolbar = new { show = false } }, colors = new[] { "#059669", "#D97706", "#DC2626" }, dataLabels = new { enabled = false }, stroke = new { show = false }, legend = new { show = false }, plotOptions = new { pie = new { donut = new { size = "72%" } } }, series = new[] { paid, pending, late }, labels = new[] { "Paid", "Pending", "Late" } }) + ").render()");
+
+        await JS.InvokeVoidAsync("eval", "new ApexCharts(document.querySelector('#monthlyBarChart'), " + j(new { chart = new { type = "bar", height = 170, toolbar = new { show = false } }, colors = new[] { "#E1F5EE", "#E1F5EE", "#E1F5EE", "#E1F5EE", "#E1F5EE", "#1D9E75" }, plotOptions = new { bar = new { borderRadius = 6, columnWidth = "48%", distributed = true } }, dataLabels = new { enabled = false }, xaxis = new { categories = new[] { "Jan", "Feb", "Mar", "Apr", "May", "Jun" }, labels = new { style = new { colors = "#888780", fontSize = "10px" } } }, yaxis = new { show = false }, grid = new { show = false }, series = new[] { new { name = "Collections", data = new[] { 12, 19, 15, 22, 18, 28 } } } }) + ").render()");
+
+        await JS.InvokeVoidAsync("eval", "new ApexCharts(document.querySelector('#collectionAreaChart'), " + j(new { chart = new { type = "area", height = 210, toolbar = new { show = false } }, colors = new[] { "#1D9E75" }, fill = new { gradient = new { shadeIntensity = 1, opacityFrom = 0.35, opacityTo = 0 } }, dataLabels = new { enabled = false }, stroke = new { curve = "smooth", width = 2.5 }, xaxis = new { categories = new[] { "Jan", "Feb", "Mar", "Apr", "May", "Jun" }, labels = new { style = new { colors = "#888780", fontSize = "10px" } } }, yaxis = new { labels = new { style = new { colors = "#888780", fontSize = "10px" } } }, grid = new { borderColor = "#F1EFE8" }, series = new[] { new { name = "Collection", data = new[] { 12000, 19000, 15000, 22000, 18000, 28000 } } } }) + ").render()");
+
+        await JS.InvokeVoidAsync("eval", "new ApexCharts(document.querySelector('#behaviorRadialChart'), " + j(new { chart = new { type = "radialBar", height = 90, toolbar = new { show = false }, sparkline = new { enabled = true } }, colors = new[] { "#1D9E75" }, plotOptions = new { radialBar = new { hollow = new { size = "55%" }, track = new { background = "#E1F5EE" }, dataLabels = new { show = false } } }, series = new[] { excellentPct } }) + ").render()");
+    }
+
+    void NavJoinRequests() => Nav.NavigateTo("/handler/join-requests");
+}
