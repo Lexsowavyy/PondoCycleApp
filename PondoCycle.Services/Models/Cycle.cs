@@ -19,7 +19,7 @@ public class Cycle
     public string Frequency { get; set; } = "weekly"; // weekly | biweekly | monthly
     public bool IsClosedGroup { get; set; } = true;
     public string InviteCode { get; set; } = string.Empty;
-    public string PayoutMethod { get; set; } = "random"; // random | manual | consensus
+    public string PayoutMethod { get; set; } = "spin the wheel"; // spin the wheel | manual | MRI assign
     public bool PayoutConfigured { get; set; }
     public string ProductType { get; set; } = "cash"; // cash | things
     public string CashPhotoBase64 { get; set; } = string.Empty;

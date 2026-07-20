@@ -1,7 +1,7 @@
 @page "/login"
 @layout BlankLayout
 
-<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F1EFE8;padding:24px">
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F5F5F5;padding:24px">
     <div style="width:100%;max-width:440px;background:#F5F5F5;border-radius:24px;overflow:hidden;border:1px solid #D3D1C7;box-shadow:0 4px 24px rgba(15,110,86,0.08)">
         <div style="background:#04342C;padding:48px 24px 40px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
             <img src="images/logo (2).png" alt="PondoCycle" width="80" height="80" style="object-fit:contain" />
@@ -41,6 +41,9 @@
     [Inject] protected AuthService Auth { get; set; } = default!;
     [Inject] protected NavigationManager Nav { get; set; } = default!;
 
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
     string _email = "";
     string _password = "";
     bool _loading;
@@ -48,6 +51,14 @@
     async Task SignIn()
     {
         _loading = true;
+
+        var sa = Auth.AuthenticateSuperAdmin(_email, _password);
+        if (sa != null)
+        {
+            _loading = false;
+            Nav.NavigateTo("/superadmin");
+            return;
+        }
 
         var handler = await Auth.AuthenticateHandler(_email, _password);
         if (handler != null)
@@ -61,7 +72,8 @@
         if (member != null)
         {
             _loading = false;
-            Nav.NavigateTo("/member/home");
+            var dest = !string.IsNullOrWhiteSpace(ReturnUrl) ? ReturnUrl : "/member/home";
+            Nav.NavigateTo(dest);
             return;
         }
 

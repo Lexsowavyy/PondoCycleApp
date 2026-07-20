@@ -211,14 +211,14 @@
         <div>
             <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Payout Method</label>
             <div style="display:flex;gap:8px">
-                <button type="button" @onclick="@(() => _editPayoutMethod = "random")" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid @(_editPayoutMethod == "random" ? "var(--teal-current)" : "var(--stone)");background:@(_editPayoutMethod == "random" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer">
-                    <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">casino</span> Random
+                <button type="button" @onclick="@(() => _editPayoutMethod = "spin the wheel")" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid @(_editPayoutMethod == "spin the wheel" ? "var(--teal-current)" : "var(--stone)");background:@(_editPayoutMethod == "spin the wheel" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer">
+                    <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">casino</span> Spin the Wheel
                 </button>
                 <button type="button" @onclick="@(() => _editPayoutMethod = "manual")" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid @(_editPayoutMethod == "manual" ? "var(--teal-current)" : "var(--stone)");background:@(_editPayoutMethod == "manual" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer">
                     <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">edit</span> Manual
                 </button>
-                <button type="button" @onclick="@(() => _editPayoutMethod = "consensus")" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid @(_editPayoutMethod == "consensus" ? "var(--teal-current)" : "var(--stone)");background:@(_editPayoutMethod == "consensus" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer">
-                    <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">how_to_vote</span> Consensus
+                <button type="button" @onclick="@(() => _editPayoutMethod = "MRI assign")" style="flex:1;padding:10px;border-radius:12px;border:1.5px solid @(_editPayoutMethod == "MRI assign" ? "var(--teal-current)" : "var(--stone)");background:@(_editPayoutMethod == "MRI assign" ? "var(--teal-mist)" : "transparent");color:var(--ink);font-family:Poppins;font-size:0.78rem;font-weight:600;cursor:pointer">
+                    <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">how_to_vote</span> MRI Assign
                 </button>
             </div>
         </div>
@@ -363,7 +363,7 @@
     decimal _editAmount;
     int _editRounds;
     string _editFrequency = "weekly";
-    string _editPayoutMethod = "random";
+    string _editPayoutMethod = "spin the wheel";
     string _editDescription = "";
 
     bool _showDeleteConfirm;
@@ -444,7 +444,7 @@
             Frequency = _newFrequency,
             IsClosedGroup = true,
             InviteCode = Data.GenerateInviteCode(),
-            PayoutMethod = "random",
+            PayoutMethod = "spin the wheel",
             Description = _newProductType == "things" ? _newGoodsDescription : "",
             ProductType = _newProductType,
             CashPhotoBase64 = _newCashPhoto,

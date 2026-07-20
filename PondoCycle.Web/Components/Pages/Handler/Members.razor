@@ -1,10 +1,42 @@
 @page "/handler/members"
 @layout HandlerLayout
-@implements IDisposable
+@inject CariScoreService Cari
 
 @{
-    var filtered = Data.Members.Where(x => string.IsNullOrEmpty(_search) || x.FullName.Contains(_search, StringComparison.OrdinalIgnoreCase)).ToList();
+    var allMembers = Data.Members.Where(m => !_archivedIds.Contains(m.Id)).ToList();
+
+    IEnumerable<Member> dateFiltered = allMembers;
+    if (_dateRange == "today")
+        dateFiltered = allMembers.Where(m => m.CreatedAt.Date == DateTime.Today);
+    else if (_dateRange == "thisweek")
+    {
+        var startOfWeek = DateTime.Today.AddDays(-(int)DateTime.Today.DayOfWeek + (int)DayOfWeek.Monday);
+        dateFiltered = allMembers.Where(m => m.CreatedAt >= startOfWeek && m.CreatedAt < startOfWeek.AddDays(7));
+    }
+    else if (_dateRange == "thismonth")
+        dateFiltered = allMembers.Where(m => m.CreatedAt.Year == DateTime.Today.Year && m.CreatedAt.Month == DateTime.Today.Month);
+    else if (_dateRange == "custom")
+    {
+        if (_customDateFrom.HasValue)
+            dateFiltered = allMembers.Where(m => m.CreatedAt >= _customDateFrom.Value);
+        if (_customDateTo.HasValue)
+            dateFiltered = allMembers.Where(m => m.CreatedAt <= _customDateTo.Value);
+    }
+
+    var searched = dateFiltered.Where(x => string.IsNullOrEmpty(_search) || x.FullName.Contains(_search, StringComparison.OrdinalIgnoreCase)).ToList();
     var pendingInvites = Data.Invites.Where(i => i.Status == "pending").ToList();
+
+    var withCari = searched.OrderByDescending(x => x.CreatedAt).Select(m => new
+    {
+        Member = m,
+        Cari = Cari.Compute(m.Id)
+    }).ToList();
+
+    var memberResults = _levelFilter == "all" ? withCari : withCari.Where(x => x.Cari.Level == _levelFilter).ToList();
+
+    var avgMri = memberResults.Count > 0 ? (int)memberResults.Average(x => x.Cari.Mri) : 0;
+    var totalCollected = allMembers.Sum(m => m.TotalPaid);
+    var totalSavings = allMembers.Sum(m => m.SavingsGoal);
 }
 
 <div class="page-header">
@@ -13,17 +45,10 @@
         <h1 class="page-title">Members</h1>
     </div>
     <div class="header-actions">
-        <span style="font-size:0.72rem;color:var(--slate)">@Data.Members.Count enrolled</span>
-        @if (pendingInvites.Count > 0)
-        {
-            <button class="btn-outline" @onclick="@(() => _showInvites = true)" style="min-width:0;padding:7px 14px;font-size:0.72rem">
-                <span class="material-icons-outlined" style="font-size:14px">mail</span>
-                @pendingInvites.Count Pending
-            </button>
-        }
+        <span style="font-size:0.72rem;color:var(--slate);background:var(--teal-mist);padding:4px 12px;border-radius:999px;font-weight:600">@allMembers.Count enrolled</span>
         <button class="btn-primary" @onclick="@(() => _showInvite = true)">
             <span class="material-icons-outlined" style="font-size:16px">person_add</span>
-            Invite
+            Add Member
         </button>
     </div>
 </div>
@@ -31,62 +56,146 @@
 <div class="page-body">
     @if (_showSuccess)
     {
-        <div class="card-mist" style="display:flex;align-items:center;gap:10px;padding:12px 16px;margin-bottom:16px">
+        <div style="display:flex;align-items:center;gap:10px;background:var(--teal-mist);border-radius:12px;padding:12px 16px;margin-bottom:16px">
             <span class="material-icons-outlined" style="color:var(--teal-deep);font-size:1.2rem">check_circle</span>
             <div style="flex:1">
                 <p style="margin:0;font-weight:600;font-size:0.8rem;color:var(--teal-root)">Invitation Sent</p>
-                <p style="margin:2px 0 0;font-size:0.65rem;color:var(--teal-abyss)">Invite code: <strong>@_lastCode</strong> · Expires in 7 days</p>
+                <p style="margin:2px 0 0;font-size:0.65rem;color:var(--teal-abyss)">Invite code: <strong>@_lastCode</strong></p>
             </div>
             <button class="btn-outline" style="min-width:0;padding:4px 12px;font-size:0.65rem" @onclick="@(() => _showSuccess = false)">Dismiss</button>
         </div>
     }
 
-    <div class="search-field">
-        <span class="material-icons-outlined search-icon">search</span>
-        <input type="text" @bind="@_search" placeholder="Search members..." />
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:4px">
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:30px">group</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">Total Members</p>
+            </div>
+            <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink);text-align:right">@allMembers.Count</p>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:30px">trending_up</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">Avg CA-MRI</p>
+            </div>
+            <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink);text-align:right">@avgMri</p>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--success-text);font-size:30px">payments</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">Total Collected</p>
+            </div>
+            <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink);text-align:right">@totalCollected.ToString("N2")</p>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--warning-text);font-size:30px">savings</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">Savings Goals</p>
+            </div>
+            <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink);text-align:right">@totalSavings.ToString("N2")</p>
+        </div>
     </div>
 
-    <div class="data-table-wrap">
-        <table class="data-table">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:center;background:var(--surface);border-radius:16px;padding:12px 16px">
+        <div style="flex:1;min-width:140px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">filter_list</span>
+            <select @bind="@_levelFilter" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%;cursor:pointer">
+                <option value="all">All Levels</option>
+                <option value="Highly Reliable">Highly Reliable</option>
+                <option value="Reliable">Reliable</option>
+                <option value="Moderate Risk">Moderate Risk</option>
+                <option value="High Risk">High Risk</option>
+            </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">calendar_today</span>
+            <select @bind="@_dateRange" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;cursor:pointer">
+                <option value="all">All Dates</option>
+                <option value="today">Today</option>
+                <option value="thisweek">This Week</option>
+                <option value="thismonth">This Month</option>
+                <option value="custom">Custom Range</option>
+            </select>
+        </div>
+        @if (_dateRange == "custom")
+        {
+            <div style="display:flex;align-items:center;gap:6px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+                <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">schedule</span>
+                <input type="datetime-local" @bind="@_customDateFrom" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:170px" />
+                <span style="color:var(--slate);font-size:0.75rem">to</span>
+                <input type="datetime-local" @bind="@_customDateTo" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:170px" />
+            </div>
+        }
+        <div style="flex:1;min-width:160px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">search</span>
+            <input type="text" @bind="@_search" placeholder="Search members..." style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%" />
+        </div>
+        @if (!string.IsNullOrWhiteSpace(_search) || _levelFilter != "all" || _dateRange != "all")
+        {
+            <button @onclick="@ClearFilters" style="background:none;border:1px solid var(--stone);border-radius:10px;padding:8px 12px;cursor:pointer;font-family:Poppins;font-size:0.75rem;color:var(--error-text);display:flex;align-items:center;gap:4px;white-space:nowrap">
+                <span class="material-icons-outlined" style="font-size:16px">close</span> Clear
+            </button>
+        }
+    </div>
+
+    <div style="max-height:400px;overflow-y:auto;overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:0.8rem">
             <thead>
-                <tr>
-                    <th>Member</th>
-                    <th>Contact</th>
-                    <th>Reliability</th>
-                    <th>Score</th>
-                    <th>Status</th>
+                <tr style="border-bottom:1px solid var(--stone)">
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">ID</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Member</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Contact</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">CA-MRI</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Level</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Total Paid</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Savings Goal</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Enrolled Cycles</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Status</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Actions</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (var m in filtered)
+                @{ var idx = memberResults.Count; }
+                @foreach (var r in memberResults)
                 {
-                    <tr>
-                        <td>
-                            <div class="table-member">
-                                <div class="table-avatar">
-                                    @m.FullName.Split(' ').Select(x => x[0]).Take(2).Select(x => x.ToString()).Aggregate((a,b) => a + b)
-                                </div>
-                                <span style="font-weight:600">@m.FullName</span>
-                            </div>
+                    var m = r.Member;
+                    var cari = r.Cari;
+                    var memberCycles = Data.Contributions.Where(c => c.MemberId == m.Id).Select(c => c.CycleName).Distinct().ToList();
+                    <tr style="border-bottom:1px solid var(--stone)">
+                        <td style="padding:8px 10px;text-align:center;font-family:monospace;font-size:0.7rem;color:var(--ink);font-weight:700">M@(idx.ToString("D3"))</td>
+                        <td style="padding:8px 10px;text-align:center;font-weight:600">@m.FullName</td>
+                        <td style="padding:8px 10px;text-align:center;color:var(--slate);font-size:0.75rem">
+                            @m.Email<br />@m.Phone
                         </td>
-                        <td>
-                            <p style="margin:0;font-size:0.78rem;color:var(--ink)">@m.Phone</p>
-                            <p style="margin:2px 0 0;font-size:0.68rem;color:var(--slate)">@m.Email</p>
+                        <td style="padding:8px 10px;text-align:center;font-weight:800;color:@MriColor(cari.Mri)">@cari.Mri</td>
+                        <td style="padding:8px 10px;text-align:center">
+                            <span class="@LevelBadge(cari.Level)" style="font-size:0.6rem;white-space:nowrap">@cari.Level</span>
                         </td>
-                        <td style="width:160px">
-                            <div class="table-progress" style="width:120px">
-                                <div class="table-progress-fill" style="width:@m.ReliabilityScore%;background:@(m.ReliabilityScore >= 80 ? "var(--success-text)" : m.ReliabilityScore >= 60 ? "var(--teal-current)" : "var(--coral-ember)")"></div>
-                            </div>
+                        <td style="padding:8px 10px;text-align:center;font-weight:700;color:var(--ink)">@m.TotalPaid.ToString("N2")</td>
+                        <td style="padding:8px 10px;text-align:center;color:var(--slate);font-weight:500">@(m.SavingsGoal > 0 ? m.SavingsGoal.ToString("N2") : "—")</td>
+                        <td style="padding:8px 10px;text-align:center;color:var(--slate);font-size:0.75rem">
+                            @(memberCycles.Count > 0 ? string.Join(", ", memberCycles) : "—")
                         </td>
-                        <td style="font-weight:800;font-size:1rem;color:@GetColor(m.ReliabilityScore)">@m.ReliabilityScore</td>
-                        <td><span class="status-paid" style="font-size:0.6rem">Active</span></td>
+                        <td style="padding:8px 10px;text-align:center">
+                            <span class="@(m.IsVerified ? "status-paid" : "status-pending")" style="font-size:0.6rem">@(m.IsVerified ? "Active" : "Inactive")</span>
+                        </td>
+                        <td style="padding:8px 10px;text-align:center;white-space:nowrap">
+                            <button @onclick="@(() => ViewMember(m))" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--teal-deep);vertical-align:middle;display:inline-flex;align-items:center;gap:2px" title="View">
+                                <span class="material-icons-outlined" style="font-size:16px">visibility</span>
+                            </button>
+                            <button @onclick="@(() => PromptArchive(m.Id))" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--slate);vertical-align:middle;margin-left:4px;display:inline-flex;align-items:center;gap:2px" title="Archive">
+                                <span class="material-icons-outlined" style="font-size:16px">delete_outline</span>
+                            </button>
+                        </td>
                     </tr>
+                    idx--;
                 }
             </tbody>
         </table>
     </div>
 
-    @if (filtered.Count == 0)
+    @if (memberResults.Count == 0)
     {
         <div style="text-align:center;padding:40px 20px">
             <span class="material-icons-outlined" style="font-size:3rem;color:var(--teal-foam)">search_off</span>
@@ -95,7 +204,231 @@
     }
 </div>
 
-@* Invite Slide Panel *@
+@if (_showViewPanel && _viewMember != null)
+{
+    var vc = Cari.Compute(_viewMember.Id);
+    <div class="panel-overlay" @onclick="@(() => _showViewPanel = false)"></div>
+    <div class="slide-panel">
+        <div class="panel-header">
+            <h3>@_viewMember.FullName</h3>
+            <button class="close-btn" @onclick="@(() => _showViewPanel = false)">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </div>
+
+        <div style="display:flex;gap:4px;padding:8px 14px 0;overflow-x:auto;flex-shrink:0">
+            @foreach (var tab in _viewTabs)
+            {
+                <button @onclick="() => _activeTab = tab.Key"
+                  style="padding:5px 12px;border-radius:999px;border:none;font-family:Poppins;font-size:0.65rem;font-weight:600;cursor:pointer;white-space:nowrap;background:@(_activeTab == tab.Key ? "var(--teal-current)" : "transparent");color:@(_activeTab == tab.Key ? "white" : "var(--slate)")">
+                    <span class="material-icons-outlined" style="font-size:12px;vertical-align:middle;margin-right:3px">@tab.Icon</span>
+                    @tab.Label
+                </button>
+            }
+        </div>
+
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:10px">
+
+            @if (_activeTab == "profile")
+            {
+                <div style="background:var(--teal-mist);border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px">
+                    <div style="width:46px;height:46px;border-radius:50%;background:var(--teal-current);display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:700;color:white;flex-shrink:0;overflow:hidden">
+                        @if (!string.IsNullOrEmpty(_viewMember.ProfileImage))
+                        { <img src="@_viewMember.ProfileImage" alt="" style="width:100%;height:100%;object-fit:cover" /> }
+                        else { @_viewMember.FullName.Substring(0, 1).ToUpper() }
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:1px">
+                        <span style="font-size:0.82rem;font-weight:700;color:var(--ink)">@_viewMember.FullName</span>
+                        <span style="font-size:0.6rem;color:var(--slate)">@_viewMember.Email</span>
+                        <span style="font-size:0.6rem;color:var(--slate)">@_viewMember.Phone</span>
+                        <span style="font-size:0.55rem;color:var(--teal-abyss)">Joined @_viewMember.CreatedAt.ToString("MMM d, yyyy")</span>
+                    </div>
+                </div>
+
+                @if (_viewMember.IsVerified)
+                {
+                    <div style="background:var(--success-bg);border-radius:8px;padding:6px 10px;display:flex;align-items:center;gap:6px;border:1px solid var(--success-border)">
+                        <span class="material-icons-outlined" style="font-size:0.85rem;color:var(--success-text)">verified</span>
+                        <span style="font-size:0.62rem;font-weight:600;color:var(--success-text)">Verified Account</span>
+                    </div>
+                }
+
+                <div style="background:var(--surface);border-radius:10px;border:1px solid var(--teal-mist);overflow:hidden">
+                    <div style="padding:8px 12px;border-bottom:1px solid var(--teal-mist);display:flex;align-items:center;gap:5px">
+                        <span class="material-icons-outlined" style="font-size:12px;color:var(--teal-root)">person</span>
+                        <span style="font-size:0.65rem;font-weight:700;color:var(--teal-root)">Personal Information</span>
+                    </div>
+                    <div style="padding:10px 12px;display:flex;flex-direction:column;gap:5px">
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+                            <div>
+                                <span style="font-size:0.55rem;color:var(--slate);display:block;margin-bottom:1px">Date of Birth:</span>
+                                <span style="font-size:0.68rem;font-weight:600;color:var(--ink)">March 12, 1995</span>
+                            </div>
+                            <div>
+                                <span style="font-size:0.55rem;color:var(--slate);display:block;margin-bottom:1px">Monthly Income:</span>
+                                <span style="font-size:0.68rem;font-weight:600;color:var(--ink)">₱45,000</span>
+                            </div>
+                        </div>
+                        <div>
+                            <span style="font-size:0.55rem;color:var(--slate);display:block;margin-bottom:1px">Occupation:</span>
+                            <span style="font-size:0.68rem;font-weight:600;color:var(--ink)">Software Engineer</span>
+                        </div>
+                        <div>
+                            <span style="font-size:0.55rem;color:var(--slate);display:block;margin-bottom:1px">Address:</span>
+                            <span style="font-size:0.68rem;font-weight:600;color:var(--ink)">123 Rizal St., Barangay San Antonio, Quezon City</span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(_viewMember.Location))
+                        {
+                            <div style="display:flex;align-items:center;gap:5px;padding:5px 8px;background:var(--teal-mist);border-radius:6px;margin-top:1px">
+                                <span class="material-icons-outlined" style="font-size:12px;color:var(--teal-current)">location_on</span>
+                                <span style="font-size:0.65rem;font-weight:600;color:var(--ink)">@_viewMember.Location</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div style="background:var(--surface);border-radius:10px;border:1px solid var(--teal-mist);overflow:hidden">
+                    <div style="padding:8px 12px;border-bottom:1px solid var(--teal-mist);display:flex;align-items:center;gap:5px">
+                        <span class="material-icons-outlined" style="font-size:12px;color:var(--teal-root)">analytics</span>
+                        <span style="font-size:0.65rem;font-weight:700;color:var(--teal-root)">CA-MRI Score</span>
+                    </div>
+                    <div style="padding:12px;display:flex;align-items:center;gap:14px">
+                        <div style="width:60px;height:60px;border-radius:50%;background:color-mix(in srgb, @MriColor(vc.Mri) 15%, transparent);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                            <span style="font-size:1.3rem;font-weight:800;color:@MriColor(vc.Mri)">@vc.Mri</span>
+                        </div>
+                        <div style="flex:1">
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="font-size:0.6rem;color:var(--slate)">Reliability Level</span>
+                                <span style="font-size:0.68rem;font-weight:700;color:@MriColor(vc.Mri)">@vc.Level</span>
+                            </div>
+                            <div style="height:3px;border-radius:2px;background:var(--linen);margin-top:6px;overflow:hidden">
+                                <div style="height:100%;width:@vc.Mri%;border-radius:2px;background:@MriColor(vc.Mri)"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="padding:0 12px 12px;display:flex;flex-direction:column;gap:5px">
+                        <div class="info-row"><span class="info-label">Payment Timeliness (40%)</span><span class="info-value" style="color:var(--teal-deep)">@vc.Pt</span></div>
+                        <div class="info-row"><span class="info-label">Missed Contributions (30%)</span><span class="info-value" style="color:var(--teal-deep)">@vc.Mc</span></div>
+                        <div class="info-row"><span class="info-label">Payment Consistency (20%)</span><span class="info-value" style="color:var(--teal-deep)">@vc.Pc</span></div>
+                        <div class="info-row"><span class="info-label">Partial Payments (10%)</span><span class="info-value" style="color:var(--teal-deep)">@vc.Pp</span></div>
+                    </div>
+                    <div style="padding:6px 12px;border-top:1px solid var(--teal-mist);background:var(--linen)">
+                        <p style="margin:0;font-size:0.55rem;color:var(--slate);text-align:center">MRI = (0.40×@vc.Pt) + (0.30×@vc.Mc) + (0.20×@vc.Pc) + (0.10×@vc.Pp) = <strong>@vc.Mri</strong></p>
+                    </div>
+                </div>
+
+                <div style="background:var(--surface);border-radius:10px;border:1px solid var(--teal-mist);overflow:hidden">
+                    <div style="padding:8px 12px;border-bottom:1px solid var(--teal-mist);display:flex;align-items:center;gap:5px">
+                        <span class="material-icons-outlined" style="font-size:12px;color:var(--teal-root)">account_balance_wallet</span>
+                        <span style="font-size:0.65rem;font-weight:700;color:var(--teal-root)">Financial Summary</span>
+                    </div>
+                    <div style="padding:8px 12px;display:flex;flex-direction:column;gap:6px">
+                        <div class="info-row"><span class="info-label">Total Paid</span><span class="info-value" style="color:var(--coral-ember);font-weight:700">₱@_viewMember.TotalPaid.ToString("N2")</span></div>
+                        <div class="info-row"><span class="info-label">Total Pending</span><span class="info-value" style="color:var(--warning-text);font-weight:600">₱@_viewMember.TotalPending.ToString("N2")</span></div>
+                        <div class="info-row"><span class="info-label">Total Late</span><span class="info-value" style="color:var(--error-text);font-weight:600">₱@_viewMember.TotalLate.ToString("N2")</span></div>
+                        <div class="info-row"><span class="info-label">Savings Goal</span><span class="info-value" style="color:var(--ink);font-weight:600">@(_viewMember.SavingsGoal > 0 ? "₱" + _viewMember.SavingsGoal.ToString("N2") : "—")</span></div>
+                    </div>
+                </div>
+            }
+
+            @if (_activeTab == "identity")
+            {
+                <div style="background:var(--surface);border-radius:10px;border:1px solid var(--teal-mist);overflow:hidden">
+                    <div style="padding:8px 12px;border-bottom:1px solid var(--teal-mist);display:flex;align-items:center;gap:5px">
+                        <span class="material-icons-outlined" style="font-size:12px;color:var(--teal-root)">badge</span>
+                        <span style="font-size:0.65rem;font-weight:700;color:var(--teal-root)">Identity Details</span>
+                    </div>
+                    <div style="padding:8px 12px;display:flex;flex-direction:column;gap:6px">
+                        <div class="info-row"><span class="info-label">ID Type:</span><span class="info-value">Passport</span></div>
+                        <div class="info-row"><span class="info-label">ID Number:</span><span class="info-value">P12345678</span></div>
+                        <div class="info-row"><span class="info-label">Purpose:</span><span class="info-value">Loan Application</span></div>
+                        <div class="info-row"><span class="info-label">Facebook:</span><span class="info-value" style="color:var(--teal-current)">https://facebook.com/juan.delacruz</span></div>
+                    </div>
+                </div>
+
+                <div style="background:var(--surface);border-radius:10px;border:1px solid var(--teal-mist);overflow:hidden">
+                    <div style="padding:8px 12px;border-bottom:1px solid var(--teal-mist);display:flex;align-items:center;gap:5px">
+                        <span class="material-icons-outlined" style="font-size:12px;color:var(--teal-root)">description</span>
+                        <span style="font-size:0.65rem;font-weight:700;color:var(--teal-root)">ID Documents</span>
+                    </div>
+                    <div style="padding:8px 12px;display:flex;flex-direction:column;gap:8px">
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+                            <div style="background:var(--linen);border-radius:8px;padding:4px;text-align:center;border:1px solid var(--stone)">
+                                <div style="width:100%;aspect-ratio:1;background:linear-gradient(135deg,var(--teal-mist),var(--linen));border-radius:6px;display:flex;align-items:center;justify-content:center">
+                                    <span class="material-icons-outlined" style="font-size:1.5rem;color:var(--teal-current)">face</span>
+                                </div>
+                                <p style="margin:2px 0 0;font-size:0.5rem;color:var(--slate);font-weight:600">Selfie with ID</p>
+                            </div>
+                            <div style="background:var(--linen);border-radius:8px;padding:4px;text-align:center;border:1px solid var(--stone)">
+                                <div style="width:100%;aspect-ratio:1;background:linear-gradient(135deg,var(--teal-mist),var(--linen));border-radius:6px;display:flex;align-items:center;justify-content:center">
+                                    <span class="material-icons-outlined" style="font-size:1.5rem;color:var(--teal-current)">badge</span>
+                                </div>
+                                <p style="margin:2px 0 0;font-size:0.5rem;color:var(--slate);font-weight:600">ID Front</p>
+                            </div>
+                        </div>
+                        <div style="background:var(--linen);border-radius:8px;padding:4px;text-align:center;border:1px solid var(--stone);max-width:50%">
+                            <div style="width:100%;aspect-ratio:1.4;background:linear-gradient(135deg,var(--teal-mist),var(--linen));border-radius:6px;display:flex;align-items:center;justify-content:center">
+                                <span class="material-icons-outlined" style="font-size:1.5rem;color:var(--teal-current)">credit_card</span>
+                            </div>
+                            <p style="margin:2px 0 0;font-size:0.5rem;color:var(--slate);font-weight:600">ID Back</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="background:var(--success-bg);border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:8px;border:1px solid var(--success-border)">
+                    <div style="width:34px;height:34px;border-radius:50%;background:var(--success-text);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                        <span class="material-icons-outlined" style="font-size:16px;color:white">verified</span>
+                    </div>
+                    <div>
+                        <div style="font-size:0.62rem;font-weight:600;color:var(--success-text)">Identity Verified</div>
+                        <div style="font-size:0.58rem;color:var(--slate);margin-top:1px">Juan Dela Cruz · Passport · P12345678</div>
+                    </div>
+                </div>
+            }
+
+            @if (_activeTab == "emergency")
+            {
+                <div style="background:var(--surface);border-radius:10px;border:1px solid var(--teal-mist);overflow:hidden">
+                    <div style="padding:8px 12px;border-bottom:1px solid var(--teal-mist);display:flex;align-items:center;gap:5px">
+                        <span class="material-icons-outlined" style="font-size:12px;color:var(--coral-ember)">contact_emergency</span>
+                        <span style="font-size:0.65rem;font-weight:700;color:var(--coral-ember)">Emergency Contact</span>
+                    </div>
+                    <div style="padding:8px 12px;display:flex;flex-direction:column;gap:6px">
+                        <div class="info-row"><span class="info-label">Full Name:</span><span class="info-value">Maria Santos</span></div>
+                        <div class="info-row"><span class="info-label">Phone Number:</span><span class="info-value">+63 912 345 6789</span></div>
+                        <div class="info-row"><span class="info-label">Relationship:</span><span class="info-value">Spouse</span></div>
+                    </div>
+                </div>
+                <div style="background:var(--linen);border-radius:10px;padding:10px 12px;display:flex;align-items:flex-start;gap:8px;border-left:3px solid var(--coral-ember)">
+                    <span class="material-icons-outlined" style="font-size:15px;color:var(--coral-ember);flex-shrink:0;margin-top:1px">emergency</span>
+                    <span style="font-size:0.6rem;color:var(--ink);line-height:1.4">Contact <strong>Maria Santos</strong> (Spouse) at <strong>+63 912 345 6789</strong> if member is unreachable for 7+ days.</span>
+                </div>
+            }
+
+        </div>
+        <div class="panel-footer">
+            <button class="btn-outline" @onclick="@(() => _showViewPanel = false)" style="width:100%">Close</button>
+        </div>
+    </div>
+}
+
+@if (_confirmArchiveId != null)
+{
+    <div class="overlay" @onclick="@CancelArchive"></div>
+    <div class="slide-panel" style="display:block;max-width:380px">
+        <div class="panel-header">
+            <h3>Archive Member</h3>
+        </div>
+        <div class="panel-body" style="padding:20px 24px">
+            <p style="margin:0 0 20px;color:var(--slate);font-size:0.85rem">Are you sure you want to archive this member? They will be hidden from the current view.</p>
+            <div style="display:flex;gap:10px">
+                <button @onclick="@CancelArchive" class="btn-outline" style="flex:1">Cancel</button>
+                <button @onclick="@ConfirmArchive" class="btn-primary" style="flex:1">Archive</button>
+            </div>
+        </div>
+    </div>
+}
+
 @if (_showInvite)
 {
     <div class="panel-overlay" @onclick="@(() => _showInvite = false)"></div>
@@ -133,19 +466,42 @@
             <div>
                 <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">ID Type (for verification)</label>
                 <select @bind="@_inviteIdType" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box">
-                    <option value="Driver's License">Driver's License</option>
                     <option value="Passport">Passport</option>
+                    <option value="Driver's License">Driver's License</option>
                     <option value="UMID">UMID</option>
-                    <option value="PhilHealth">PhilHealth</option>
-                    <option value="SSS">SSS</option>
-                    <option value="PRC ID">PRC ID</option>
                     <option value="National ID">National ID</option>
-                    <option value="Other">Other</option>
+                    <option value="Postal ID">Postal ID</option>
+                    <option value="PRC ID">PRC ID</option>
+                    <option value="Voter's ID">Voter's ID</option>
+                    <option value="Barangay ID">Barangay ID</option>
                 </select>
             </div>
             <div>
                 <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">ID Number</label>
                 <input type="text" @bind="@_inviteIdNumber" placeholder="Enter ID number" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Relationship / Referral Source</label>
+                <select @bind="@_inviteRelation" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box">
+                    <option value="">— Select —</option>
+                    <option value="Family">Family</option>
+                    <option value="Friend">Friend</option>
+                    <option value="Community Member">Community Member</option>
+                    <option value="Organization">Organization</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Invite Expiration</label>
+                <select @bind="@_inviteExpiration" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box">
+                    <option value="7">7 days</option>
+                    <option value="14">14 days</option>
+                    <option value="30">30 days</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Initial Contribution (optional)</label>
+                <input type="number" @bind="@_inviteAmount" placeholder="0.00" min="0" step="0.01" style="width:100%;padding:14px 16px;border:1.5px solid var(--stone);border-radius:14px;font-family:Poppins;font-size:0.85rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
             </div>
             <div>
                 <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:6px;display:block">Notes (optional)</label>
@@ -158,7 +514,6 @@
     </div>
 }
 
-@* Pending Invites Panel *@
 @if (_showInvites)
 {
     <div class="panel-overlay" @onclick="@(() => _showInvites = false)"></div>
@@ -197,6 +552,10 @@
 @code {
     [Inject] protected MockDataService Data { get; set; } = default!;
     string _search = "";
+    string _levelFilter = "all";
+    string _dateRange = "all";
+    DateTime? _customDateFrom;
+    DateTime? _customDateTo;
 
     bool _showInvite;
     bool _showInvites;
@@ -206,17 +565,31 @@
     string _inviteEmail = "";
     string _invitePhone = "";
     string _inviteCycleId = "";
-    string _inviteIdType = "Driver's License";
+    string _inviteIdType = "Passport";
     string _inviteIdNumber = "";
+    string _inviteRelation = "";
     string _inviteNotes = "";
+    decimal _inviteAmount;
+    int _inviteExpiration = 7;
+
+    HashSet<string> _archivedIds = new();
+    bool _showViewPanel;
+    Member? _viewMember;
+    string? _confirmArchiveId;
+    string _activeTab = "profile";
+    record ViewTab(string Key, string Label, string Icon);
+    List<ViewTab> _viewTabs = new()
+    {
+        new("profile", "Profile", "person"),
+        new("identity", "Identity", "verified"),
+        new("emergency", "Emergency", "emergency"),
+    };
 
     void SendInvite()
     {
         if (string.IsNullOrWhiteSpace(_inviteName)) return;
-
         var code = Data.GenerateInviteCode();
         var cycle = Data.Cycles.FirstOrDefault(c => c.Id == _inviteCycleId);
-
         Data.Invites.Add(new PondoCycle.Services.Models.Invite
         {
             Id = "inv_" + Guid.NewGuid().ToString("N")[..8],
@@ -231,10 +604,9 @@
             IdType = _inviteIdType,
             IdNumber = _inviteIdNumber,
             SentAt = DateTime.Now,
-            ExpiresAt = DateTime.Now.AddDays(7),
-            Notes = _inviteNotes,
+            ExpiresAt = DateTime.Now.AddDays(_inviteExpiration),
+            Notes = _inviteNotes + (!string.IsNullOrEmpty(_inviteRelation) ? $" (Referral: {_inviteRelation})" : ""),
         });
-
         _lastCode = code;
         _showSuccess = true;
         _showInvite = false;
@@ -242,17 +614,61 @@
         _inviteEmail = "";
         _invitePhone = "";
         _inviteCycleId = "";
-        _inviteIdType = "Driver's License";
+        _inviteIdType = "Passport";
         _inviteIdNumber = "";
+        _inviteRelation = "";
+        _inviteAmount = 0;
         _inviteNotes = "";
+        _inviteExpiration = 7;
     }
 
-    string GetColor(int score)
+    void ViewMember(Member m)
     {
-        if (score >= 80) return "var(--success-text)";
-        if (score >= 60) return "var(--warning-text)";
+        _viewMember = m;
+        _showViewPanel = true;
+    }
+
+    void PromptArchive(string id)
+    {
+        _confirmArchiveId = id;
+    }
+
+    void ConfirmArchive()
+    {
+        if (_confirmArchiveId != null)
+        {
+            _archivedIds.Add(_confirmArchiveId);
+            _confirmArchiveId = null;
+        }
+    }
+
+    void CancelArchive()
+    {
+        _confirmArchiveId = null;
+    }
+
+    void ClearFilters()
+    {
+        _search = "";
+        _levelFilter = "all";
+        _dateRange = "all";
+        _customDateFrom = null;
+        _customDateTo = null;
+    }
+
+    string MriColor(int mri)
+    {
+        if (mri >= 80) return "var(--success-text)";
+        if (mri >= 60) return "var(--teal-current)";
+        if (mri >= 40) return "var(--warning-text)";
         return "var(--error-text)";
     }
 
-    void IDisposable.Dispose() { }
+    string LevelBadge(string level)
+    {
+        if (level == "Highly Reliable") return "status-paid";
+        if (level == "Reliable") return "status-released";
+        if (level == "Moderate Risk") return "status-pending";
+        return "status-late";
+    }
 }

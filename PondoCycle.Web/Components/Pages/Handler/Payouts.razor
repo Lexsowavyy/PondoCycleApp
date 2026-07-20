@@ -1,0 +1,442 @@
+@page "/handler/payouts"
+@layout HandlerLayout
+@using PondoCycle.Services.Models
+
+@{
+    var allPayouts = Data.PayoutOrders.OrderBy(p => p.OrderIndex).ToList();
+    var cycles = Data.Cycles.ToList();
+
+    var totalReleased = allPayouts.Where(p => p.Status == "paid").Sum(p => {
+        var c = cycles.FirstOrDefault(cy => cy.Id == p.CycleId);
+        return c != null ? c.ContributionAmount * c.MemberCount : 0;
+    });
+    var skippedCount = allPayouts.Count(p => p.Status == "skipped");
+    var awaitingConfirm = allPayouts.Count(p => p.Status == "paid" && !p.ReceivedAt.HasValue);
+
+    var activeCycles = cycles.Where(c => c.Status == "active").ToList();
+    var readyCycles = 0;
+    foreach (var c in activeCycles)
+    {
+        var contribs = Data.Contributions.Where(ct => ct.CycleId == c.Id).ToList();
+        var hasPendingPayout = allPayouts.Any(p => p.CycleId == c.Id && p.Status == "pending");
+        if (contribs.Any() && contribs.All(ct => ct.Status == "paid") && hasPendingPayout)
+            readyCycles++;
+    }
+
+    var filtered = allPayouts.ToList();
+    if (_filterType != "all")
+        filtered = filtered.Where(p => p.Status == _filterType).ToList();
+    if (_filterDateRange == "today")
+        filtered = filtered.Where(p => (p.PaidAt ?? p.AssignedAt)?.Date == DateTime.Today).ToList();
+    else if (_filterDateRange == "thisweek")
+    {
+        var startOfWeek = StartOfWeek();
+        filtered = filtered.Where(p => (p.PaidAt ?? p.AssignedAt) >= startOfWeek && (p.PaidAt ?? p.AssignedAt) < startOfWeek.AddDays(7)).ToList();
+    }
+    else if (_filterDateRange == "thismonth")
+        filtered = filtered.Where(p => (p.PaidAt ?? p.AssignedAt)?.Year == DateTime.Today.Year && (p.PaidAt ?? p.AssignedAt)?.Month == DateTime.Today.Month).ToList();
+    else if (_filterDateRange == "custom")
+    {
+        if (_filterCustomDateFrom.HasValue)
+            filtered = filtered.Where(p => (p.PaidAt ?? p.AssignedAt) >= _filterCustomDateFrom.Value).ToList();
+        if (_filterCustomDateTo.HasValue)
+            filtered = filtered.Where(p => (p.PaidAt ?? p.AssignedAt) <= _filterCustomDateTo.Value).ToList();
+    }
+    if (!string.IsNullOrEmpty(_search))
+        filtered = filtered.Where(p => p.MemberName.Contains(_search, StringComparison.OrdinalIgnoreCase) || p.CycleName.Contains(_search, StringComparison.OrdinalIgnoreCase)).ToList();
+    filtered = filtered.Where(p => !_archivedIds.Contains(p.Id)).ToList();
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">PondoCycle - Handler</p>
+        <h1 class="page-title">Payouts</h1>
+    </div>
+    <div class="header-actions">
+        <span style="font-size:0.72rem;color:var(--slate);padding:4px 12px;border-radius:999px;font-weight:600">@allPayouts.Count total</span>
+        <button class="btn-coral" @onclick="@(() => _showAddPayout = true)">
+            <span class="material-icons-outlined" style="font-size:16px">add</span>
+            Add Payout
+        </button>
+    </div>
+</div>
+
+<div class="page-body">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:4px">
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--success-text);font-size:30px">account_balance_wallet</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">Total Released</p>
+            </div>
+            <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink);text-align:right">@totalReleased.ToString("N2")</p>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:30px">rocket_launch</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">Ready to Release</p>
+            </div>
+            <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink);text-align:right">@readyCycles</p>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--warning-text);font-size:30px">hourglass_bottom</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">Awaiting Confirmation</p>
+            </div>
+            <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink);text-align:right">@awaitingConfirm</p>
+        </div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:center;background:var(--surface);border-radius:16px;padding:12px 16px">
+        <div style="flex:1;min-width:140px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">filter_list</span>
+            <select @bind="@_filterType" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%;cursor:pointer">
+                <option value="all">All Types</option>
+                <option value="pending">Pending</option>
+                <option value="paid">Paid</option>
+                <option value="skipped">Skipped</option>
+            </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">calendar_today</span>
+            <select @bind="@_filterDateRange" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;cursor:pointer">
+                <option value="all">All Dates</option>
+                <option value="today">Today</option>
+                <option value="thisweek">This Week</option>
+                <option value="thismonth">This Month</option>
+                <option value="custom">Custom Range</option>
+            </select>
+        </div>
+        @if (_filterDateRange == "custom")
+        {
+            <div style="display:flex;align-items:center;gap:6px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+                <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">schedule</span>
+                <input type="datetime-local" @bind="@_filterCustomDateFrom" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:170px" />
+                <span style="color:var(--slate);font-size:0.75rem">to</span>
+                <input type="datetime-local" @bind="@_filterCustomDateTo" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:170px" />
+            </div>
+        }
+        <div style="flex:1;min-width:160px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">search</span>
+            <input type="text" @bind="@_search" placeholder="Search member..." style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%" />
+        </div>
+        @if (!string.IsNullOrWhiteSpace(_search) || _filterType != "all" || _filterDateRange != "all" || _filterCustomDateFrom.HasValue || _filterCustomDateTo.HasValue)
+        {
+            <button @onclick="@ClearFilters" style="background:none;border:1px solid var(--stone);border-radius:10px;padding:8px 12px;cursor:pointer;font-family:Poppins;font-size:0.75rem;color:var(--error-text);display:flex;align-items:center;gap:4px;white-space:nowrap">
+                <span class="material-icons-outlined" style="font-size:16px">close</span> Clear
+            </button>
+        }
+    </div>
+
+    <div class="responsive-table" style="max-height:400px;overflow-y:auto;overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:0.8rem">
+            <thead>
+                <tr style="border-bottom:1px solid var(--stone)">
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">ID</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Member</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Cycle</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Round</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Amount</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Assignment</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Payment Method</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Status</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Released</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Confirmed</th>
+                    <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{ var items = filtered.ToList(); var total = items.Count; var idx = 0; }
+                @foreach (var po in items)
+                {
+                    idx++;
+                    var c = cycles.FirstOrDefault(cy => cy.Id == po.CycleId);
+                    var amount = c != null ? c.ContributionAmount * c.MemberCount : 0;
+                    var isPaid = po.Status == "paid";
+                    var isSkipped = po.Status == "skipped";
+                    var isNext = items.Any(p => p.Status == "pending") && po == items.Where(p => p.Status == "pending").OrderBy(p => p.OrderIndex).First();
+                    <tr style="border-bottom:1px solid var(--stone)">
+                        <td style="padding:8px 10px;text-align:center;font-family:monospace;font-size:0.7rem;color:var(--ink);font-weight:700">PO@((total - idx + 1).ToString("D3"))</td>
+                        <td style="padding:8px 10px;text-align:center;font-weight:600">@po.MemberName</td>
+                        <td style="padding:8px 10px;text-align:center;color:var(--slate)">@po.CycleName</td>
+                        <td style="padding:8px 10px;text-align:center;color:var(--slate)">@po.Round</td>
+                        <td style="padding:8px 10px;text-align:center;font-weight:700;color:@(isPaid ? "var(--success-text)" : "var(--coral-ember)")">@amount.ToString("N2")</td>
+                        <td style="padding:8px 10px;text-align:center;color:var(--slate);font-weight:500">@(!string.IsNullOrEmpty(po.AssignmentMethod) ? po.AssignmentMethod.Replace("_rescheduled","") : "—")</td>
+                        <td style="padding:8px 10px;text-align:center;color:var(--slate);font-weight:500">@(!string.IsNullOrEmpty(po.PaymentMethod) ? po.PaymentMethod : "—")</td>
+                        <td style="padding:8px 10px;text-align:center">
+                            <span class="@(isPaid ? "status-paid" : isSkipped ? "status-pending" : "status-pending")">@po.Status</span>
+                        </td>
+                        <td style="padding:8px 10px;text-align:center;white-space:nowrap;color:var(--slate);font-size:0.7rem">
+                            @(po.PaidAt.HasValue ? po.PaidAt.Value.ToString("MMM d, yyyy h:mm tt") : "—")
+                        </td>
+                        <td style="padding:8px 10px;text-align:center;white-space:nowrap;color:var(--slate);font-size:0.7rem">
+                            @(po.ReceivedAt.HasValue ? po.ReceivedAt.Value.ToString("MMM d, yyyy") : po.Status == "paid" ? "Pending" : "—")
+                        </td>
+                        <td style="padding:8px 10px;text-align:center;white-space:nowrap">
+                            <button @onclick="@(() => ViewPayout(po))" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--teal-deep);vertical-align:middle;display:inline-flex;align-items:center;gap:2px" title="View">
+                                <span class="material-icons-outlined" style="font-size:16px">visibility</span>
+                            </button>
+                            @if (isNext)
+                            {
+                                <button @onclick="@(() => ReleasePayout(po.Id))" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--success-text);vertical-align:middle;margin-left:2px;display:inline-flex;align-items:center;gap:2px" title="Release">
+                                    <span class="material-icons-outlined" style="font-size:16px">check_circle</span>
+                                </button>
+                                <button @onclick="@(() => SkipPayout(po.Id))" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--warning-text);vertical-align:middle;margin-left:2px;display:inline-flex;align-items:center;gap:2px" title="Skip">
+                                    <span class="material-icons-outlined" style="font-size:16px">skip_next</span>
+                                </button>
+                            }
+                            <button @onclick="@(() => PromptArchive(po.Id))" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--slate);vertical-align:middle;margin-left:2px;display:inline-flex;align-items:center;gap:2px" title="Archive">
+                                <span class="material-icons-outlined" style="font-size:16px">archive</span>
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @if (items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="11" style="text-align:center;padding:40px;color:var(--slate);font-size:0.85rem">No payout orders found</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (_showAddPayout)
+{
+    <div class="panel-overlay" @onclick="@(() => _showAddPayout = false)"></div>
+    <div class="slide-panel" style="max-width:380px">
+        <div class="panel-header">
+            <h3>Add Payout Order</h3>
+            <button class="close-btn" @onclick="@(() => _showAddPayout = false)">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:12px">
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Cycle</label>
+                <select @bind="@_addCycleId" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box">
+                    <option value="">Select cycle</option>
+                    @foreach (var c in Data.Cycles.Where(x => x.Status == "active"))
+                    {
+                        <option value="@c.Id">@c.Name</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Member</label>
+                <select @bind="@_addMemberId" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box">
+                    <option value="">Select member</option>
+                    @foreach (var m in Data.Members)
+                    {
+                        <option value="@m.Id">@m.FullName</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Round</label>
+                <input type="number" @bind="@_addRound" min="1" placeholder="1" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Payment Method</label>
+                <select @bind="@_addPaymentMethod" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box">
+                    <option value="">Select method</option>
+                    <option value="Cash">Cash</option>
+                    <option value="GCash">GCash</option>
+                    <option value="Maya">Maya</option>
+                </select>
+            </div>
+        </div>
+        <div class="panel-footer">
+            <button class="btn-primary" @onclick="@AddPayout" style="width:100%;padding:8px;font-size:0.75rem">Add Payout Order</button>
+        </div>
+    </div>
+}
+
+@if (_showViewPanel && _viewItem != null)
+{
+    var viewCycle = cycles.FirstOrDefault(c => c.Id == _viewItem.CycleId);
+    var viewAmount = viewCycle != null ? viewCycle.ContributionAmount * viewCycle.MemberCount : 0;
+
+    <div class="panel-overlay" @onclick="@(() => _showViewPanel = false)"></div>
+    <div class="slide-panel">
+        <div class="panel-header">
+            <h3>Payout Details</h3>
+            <button class="close-btn" @onclick="@(() => _showViewPanel = false)">
+                <span class="material-icons-outlined">close</span>
+            </button>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:16px">
+            <div style="background:var(--teal-mist);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;justify-content:space-between">
+                    <span style="font-size:0.7rem;color:var(--slate)">Member</span>
+                    <span style="font-size:0.8rem;font-weight:600;color:var(--ink)">@_viewItem.MemberName</span>
+                </div>
+                <div style="display:flex;justify-content:space-between">
+                    <span style="font-size:0.7rem;color:var(--slate)">Cycle</span>
+                    <span style="font-size:0.8rem;font-weight:600;color:var(--ink)">@_viewItem.CycleName</span>
+                </div>
+                <div style="display:flex;justify-content:space-between">
+                    <span style="font-size:0.7rem;color:var(--slate)">Round</span>
+                    <span style="font-size:0.8rem;font-weight:600;color:var(--ink)">@_viewItem.Round</span>
+                </div>
+                <div style="display:flex;justify-content:space-between">
+                    <span style="font-size:0.7rem;color:var(--slate)">Position</span>
+                    <span style="font-size:0.8rem;font-weight:600;color:var(--ink)">#@_viewItem.OrderIndex</span>
+                </div>
+                <div style="display:flex;justify-content:space-between">
+                    <span style="font-size:0.7rem;color:var(--slate)">Amount</span>
+                    <span style="font-size:1rem;font-weight:800;color:var(--coral-ember)">@viewAmount.ToString("N2")</span>
+                </div>
+                <div style="display:flex;justify-content:space-between">
+                    <span style="font-size:0.7rem;color:var(--slate)">Assignment</span>
+                    <span style="font-size:0.8rem;font-weight:600;color:var(--ink)">@(!string.IsNullOrEmpty(_viewItem.AssignmentMethod) ? _viewItem.AssignmentMethod.Replace("_rescheduled","") : "—")</span>
+                </div>
+                <div style="display:flex;justify-content:space-between">
+                    <span style="font-size:0.7rem;color:var(--slate)">Payment Method</span>
+                    <span style="font-size:0.8rem;font-weight:600;color:var(--ink)">@(!string.IsNullOrEmpty(_viewItem.PaymentMethod) ? _viewItem.PaymentMethod : "—")</span>
+                </div>
+                @if (_viewItem.PaymentMethod != "Cash" && !string.IsNullOrEmpty(_viewItem.PaymentMethod))
+                {
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="font-size:0.7rem;color:var(--slate)">Reference No</span>
+                        <span style="font-size:0.8rem;font-weight:600;color:var(--ink)">@("REF-" + (_viewItem.PaymentMethod == "GCash" ? "GC" : "MY") + _viewItem.Id.GetHashCode().ToString("X4").PadLeft(6, '0'))</span>
+                    </div>
+                }
+                <div style="display:flex;justify-content:space-between">
+                    <span style="font-size:0.7rem;color:var(--slate)">Status</span>
+                    <span style="font-size:0.8rem;font-weight:600;color:var(--ink)">@_viewItem.Status</span>
+                </div>
+                @if (_viewItem.PaidAt.HasValue)
+                {
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="font-size:0.7rem;color:var(--slate)">Released At</span>
+                        <span style="font-size:0.8rem;font-weight:600;color:var(--ink)">@_viewItem.PaidAt.Value.ToString("MMM d, yyyy h:mm tt")</span>
+                    </div>
+                }
+                @if (_viewItem.ReceivedAt.HasValue)
+                {
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="font-size:0.7rem;color:var(--slate)">Confirmed At</span>
+                        <span style="font-size:0.8rem;font-weight:600;color:var(--ink)">@_viewItem.ReceivedAt.Value.ToString("MMM d, yyyy h:mm tt")</span>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="panel-footer">
+            <button class="btn-outline" @onclick="@(() => _showViewPanel = false)" style="width:100%">Close</button>
+        </div>
+    </div>
+}
+
+@if (_confirmArchiveId != null)
+{
+    <div class="overlay" @onclick="@CancelArchive"></div>
+    <div class="slide-panel" style="display:block;max-width:380px">
+        <div class="panel-header">
+            <h3>Archive Record</h3>
+        </div>
+        <div class="panel-body" style="padding:20px 24px">
+            <p style="margin:0 0 20px;color:var(--slate);font-size:0.85rem">Are you sure you want to archive this payout record? It will be hidden from the current view.</p>
+            <div style="display:flex;gap:10px">
+                <button @onclick="@CancelArchive" class="btn-outline" style="flex:1">Cancel</button>
+                <button @onclick="@ConfirmArchive" class="btn-primary" style="flex:1">Archive</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Inject] protected MockDataService Data { get; set; } = default!;
+    [Inject] protected NavigationManager Nav { get; set; } = default!;
+
+    string _search = "";
+    string _filterType = "all";
+    string _filterDateRange = "all";
+    DateTime? _filterCustomDateFrom;
+    DateTime? _filterCustomDateTo;
+    bool _showAddPayout;
+    string _addCycleId = "";
+    string _addMemberId = "";
+    int _addRound = 1;
+    string _addPaymentMethod = "";
+    bool _showViewPanel;
+    PayoutOrder? _viewItem;
+    string? _confirmArchiveId;
+    HashSet<string> _archivedIds = new();
+
+    void AddPayout()
+    {
+        if (string.IsNullOrWhiteSpace(_addCycleId) || string.IsNullOrWhiteSpace(_addMemberId)) return;
+        Data.AssignPayoutManual(_addCycleId, _addMemberId, _addRound, _addPaymentMethod);
+        _showAddPayout = false;
+        _addCycleId = "";
+        _addMemberId = "";
+        _addRound = 1;
+        _addPaymentMethod = "";
+    }
+
+    void ReleasePayout(string payoutId)
+    {
+        var payout = Data.PayoutOrders.FirstOrDefault(p => p.Id == payoutId);
+        if (payout == null) return;
+
+        Data.MarkPayoutPaid(payoutId);
+
+        var cycle = Data.Cycles.FirstOrDefault(c => c.Id == payout.CycleId);
+        if (cycle != null)
+        {
+            cycle.CurrentRound++;
+            if (cycle.CurrentRound > cycle.TotalRounds)
+            {
+                cycle.Status = "completed";
+                cycle.EndDate = DateTime.Now;
+            }
+        }
+    }
+
+    void SkipPayout(string payoutId)
+    {
+        Data.SkipPayout(payoutId);
+    }
+
+    void ViewPayout(PayoutOrder po)
+    {
+        _viewItem = po;
+        _showViewPanel = true;
+    }
+
+    void ClearFilters()
+    {
+        _search = "";
+        _filterType = "all";
+        _filterDateRange = "all";
+        _filterCustomDateFrom = null;
+        _filterCustomDateTo = null;
+    }
+
+    static DateTime StartOfWeek()
+    {
+        var today = DateTime.Today;
+        var diff = (7 + (today.DayOfWeek - DayOfWeek.Monday)) % 7;
+        return today.AddDays(-diff);
+    }
+
+    void PromptArchive(string id)
+    {
+        _confirmArchiveId = id;
+    }
+
+    void ConfirmArchive()
+    {
+        if (_confirmArchiveId != null)
+        {
+            _archivedIds.Add(_confirmArchiveId);
+            _confirmArchiveId = null;
+        }
+    }
+
+    void CancelArchive()
+    {
+        _confirmArchiveId = null;
+    }
+}

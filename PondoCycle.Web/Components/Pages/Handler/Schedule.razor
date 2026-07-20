@@ -2,9 +2,42 @@
 @layout HandlerLayout
 
 @{
-    var today = DateTime.Now.Date;
-    var weekDays = Enumerable.Range(0, 7).Select(i => today.AddDays(i)).ToList();
-    var upcoming = Data.Contributions.Where(c => c.Status == "pending" && c.DueDate >= today).OrderBy(c => c.DueDate).ToList();
+    var today = DateTime.Today;
+    var firstOfMonth = new DateTime(_currentMonth.Year, _currentMonth.Month, 1);
+    var daysInMonth = DateTime.DaysInMonth(_currentMonth.Year, _currentMonth.Month);
+    var firstDayOfWeek = (int)firstOfMonth.DayOfWeek;
+    var lastDayOfWeek = (int)new DateTime(_currentMonth.Year, _currentMonth.Month, daysInMonth).DayOfWeek;
+    var totalCells = firstDayOfWeek + daysInMonth + (6 - lastDayOfWeek);
+
+    var allContribs = Data.Contributions.ToList();
+    var allPayouts = Data.PayoutOrders.Where(p => p.PaidAt.HasValue).ToList();
+
+    var dueThisWeek = allContribs.Where(c => c.Status != "paid" && c.DueDate >= today && c.DueDate < today.AddDays(7)).ToList();
+    var overdue = allContribs.Where(c => c.Status == "late" || (c.Status == "pending" && c.DueDate < today)).ToList();
+    var overdueCount = overdue.Count;
+    var overdueTotal = overdue.Sum(c => c.Amount);
+    var overdueInterest = overdue.Sum(c => c.HasInterest ? c.InterestAmount : Math.Round(c.Amount * 0.02m, 2));
+
+    var weekStart = today.AddDays(-((7 + (today.DayOfWeek - DayOfWeek.Monday)) % 7));
+    var weekEnd = weekStart.AddDays(7);
+    var collectedThisWeek = allContribs.Where(c => c.PaidAt.HasValue && c.PaidAt.Value >= weekStart && c.PaidAt.Value < weekEnd).Sum(c => c.Amount + (c.HasInterest ? c.InterestAmount : 0));
+    var expectedThisWeek = allContribs.Where(c => c.DueDate >= weekStart && c.DueDate < weekEnd).Sum(c => c.Amount);
+    var collectedThisMonth = allContribs.Where(c => c.PaidAt.HasValue && c.PaidAt.Value.Year == today.Year && c.PaidAt.Value.Month == today.Month).Sum(c => c.Amount + (c.HasInterest ? c.InterestAmount : 0));
+    var expectedThisMonth = allContribs.Where(c => c.DueDate.Year == today.Year && c.DueDate.Month == today.Month).Sum(c => c.Amount);
+
+    var calendarDates = new List<(DateTime Date, int Due, int Overdue, int Payouts)>();
+    for (int d = 1; d <= daysInMonth; d++)
+    {
+        var date = new DateTime(_currentMonth.Year, _currentMonth.Month, d);
+        var due = allContribs.Count(c => c.DueDate.Date == date && c.Status != "paid");
+        var od = allContribs.Count(c => c.DueDate.Date == date && c.Status == "late");
+        var po = allPayouts.Count(p => p.PaidAt!.Value.Date == date);
+        calendarDates.Add((date, due, od, po));
+    }
+
+    var selected = _selectedDate ?? today;
+    var selectedContribs = allContribs.Where(c => c.DueDate.Date == selected.Date).OrderBy(c => c.Status == "paid" ? 1 : c.Status == "pending" ? 2 : 3).ToList();
+    var selectedPayouts = allPayouts.Where(p => p.PaidAt!.Value.Date == selected.Date).ToList();
 }
 
 <div class="page-header">
@@ -13,8 +46,8 @@
         <h1 class="page-title">Schedule</h1>
     </div>
     <div class="header-actions">
-        <span style="font-size:0.72rem;color:var(--slate);background:var(--teal-mist);padding:4px 12px;border-radius:999px;font-weight:600">@upcoming.Count upcoming</span>
-        <button class="btn-primary" @onclick="@(() => _showWheel = true)">
+        <span style="font-size:0.72rem;color:var(--teal-deep);background:var(--teal-mist);padding:4px 12px;border-radius:999px;font-weight:600">@overdueCount overdue</span>
+        <button class="btn-coral" @onclick="@(() => _showWheel = true)">
             <span class="material-icons-outlined" style="font-size:16px">casino</span>
             Spin Wheel
         </button>
@@ -22,53 +55,513 @@
 </div>
 
 <div class="page-body">
-    <div class="card-white">
-        <div style="display:flex;gap:8px;overflow-x:auto">
-            @foreach (var day in weekDays)
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:4px">
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:14px 18px">
+            <div style="display:flex;align-items:center;gap:10px">
+                <span class="material-icons-outlined" style="color:var(--warning-text);font-size:26px">event</span>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Due This Week</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink)">@dueThisWeek.Count</p>
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:14px 18px">
+            <div style="display:flex;align-items:center;gap:10px">
+                <span class="material-icons-outlined" style="color:var(--error-text);font-size:26px">warning</span>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Overdue</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--error-text)">@overdueCount</p>
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:14px 18px">
+            <div style="display:flex;align-items:center;gap:10px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:26px">payments</span>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Collected This Week</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--teal-current)">@collectedThisWeek.ToString("N2")</p>
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:14px 18px">
+            <div style="display:flex;align-items:center;gap:10px">
+                <span class="material-icons-outlined" style="color:var(--ink);font-size:26px">trending_up</span>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Expected This Month</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink)">@expectedThisMonth.ToString("N2")</p>
+                </div>
+            </div>
+        </div>
+        <div class="card-white" style="padding:14px 18px">
+            <p style="margin:0 0 6px;font-size:0.65rem;font-weight:600;color:var(--slate)">This Week</p>
+            <p style="margin:0;font-size:1.1rem;font-weight:800;color:var(--teal-deep)">₱@collectedThisWeek.ToString("N2")</p>
+            @if (expectedThisWeek > 0)
             {
-                var isToday = day == today;
-                <div style="min-width:56px;padding:12px 8px;border-radius:14px;background:@(isToday ? "var(--teal-deep)" : "var(--teal-mist)");text-align:center;cursor:pointer;transition:all 0.15s">
-                    <p style="margin:0;font-size:0.6rem;color:@(isToday ? "rgba(255,255,255,0.7)" : "var(--slate)");font-weight:600">@day.ToString("ddd")</p>
-                    <p style="margin:4px 0 0;font-size:1.1rem;font-weight:700;color:@(isToday ? "white" : "var(--ink)")">@day.Day</p>
-                    <p style="margin:0;font-size:0.5rem;color:@(isToday ? "rgba(255,255,255,0.5)" : "var(--slate)")">@day.ToString("MMM")</p>
+                var pct = (int)(collectedThisWeek / expectedThisWeek * 100);
+                <div style="height:4px;background:var(--teal-mist);border-radius:999px;margin-top:6px;overflow:hidden">
+                    <div style="width:@Math.Min(pct,100)%;height:100%;background:var(--teal-current);border-radius:999px"></div>
+                </div>
+                <p style="margin:2px 0 0;font-size:0.55rem;color:var(--slate)">@pct% of ₱@expectedThisWeek.ToString("N2") expected</p>
+            }
+        </div>
+        <div class="card-white" style="padding:14px 18px">
+            <p style="margin:0 0 6px;font-size:0.65rem;font-weight:600;color:var(--slate)">This Month</p>
+            <p style="margin:0;font-size:1.1rem;font-weight:800;color:var(--teal-deep)">₱@collectedThisMonth.ToString("N2")</p>
+            @if (expectedThisMonth > 0)
+            {
+                var pct = (int)(collectedThisMonth / expectedThisMonth * 100);
+                <div style="height:4px;background:var(--teal-mist);border-radius:999px;margin-top:6px;overflow:hidden">
+                    <div style="width:@Math.Min(pct,100)%;height:100%;background:var(--teal-current);border-radius:999px"></div>
+                </div>
+                <p style="margin:2px 0 0;font-size:0.55rem;color:var(--slate)">@pct% of ₱@expectedThisMonth.ToString("N2") expected</p>
+            }
+        </div>
+    </div>
+
+    <div style="display:flex;gap:6px;align-items:center;margin:16px 0 2px">
+        <button @onclick="@(() => _activeCategory = "calendar")" style="padding:6px 16px;border-radius:999px;border:1.5px solid @(_activeCategory == "calendar" ? "var(--teal-current)" : "var(--stone)");background:@(_activeCategory == "calendar" ? "var(--teal-current)" : "transparent");color:@(_activeCategory == "calendar" ? "white" : "var(--slate)");font-family:Poppins;font-size:0.7rem;font-weight:600;cursor:pointer">
+            <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">calendar_month</span> Calendar
+        </button>
+        <button @onclick="@(() => _activeCategory = "assign")" style="padding:6px 16px;border-radius:999px;border:1.5px solid @(_activeCategory == "assign" ? "var(--teal-current)" : "var(--stone)");background:@(_activeCategory == "assign" ? "var(--teal-current)" : "transparent");color:@(_activeCategory == "assign" ? "white" : "var(--slate)");font-family:Poppins;font-size:0.7rem;font-weight:600;cursor:pointer">
+            <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">assignment</span> Assign
+        </button>
+        <button @onclick="@(() => _activeCategory = "mri-schedule")" style="padding:6px 16px;border-radius:999px;border:1.5px solid @(_activeCategory == "mri-schedule" ? "var(--teal-current)" : "var(--stone)");background:@(_activeCategory == "mri-schedule" ? "var(--teal-current)" : "transparent");color:@(_activeCategory == "mri-schedule" ? "white" : "var(--slate)");font-family:Poppins;font-size:0.7rem;font-weight:600;cursor:pointer">
+            <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">psychology</span> MRI Schedule
+        </button>
+    </div>
+
+    @if (_activeCategory == "calendar")
+    {    <div class="card-white" style="padding:16px 20px;margin-top:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+            <div style="display:flex;align-items:center;gap:10px">
+                <button @onclick="@PrevMonth" style="background:none;border:1px solid var(--stone);border-radius:8px;padding:6px 8px;cursor:pointer;display:flex;align-items:center">
+                    <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">chevron_left</span>
+                </button>
+                <p style="margin:0;font-size:0.95rem;font-weight:700;color:var(--teal-root)">@_currentMonth.ToString("MMMM yyyy")</p>
+                <button @onclick="@NextMonth" style="background:none;border:1px solid var(--stone);border-radius:8px;padding:6px 8px;cursor:pointer;display:flex;align-items:center">
+                    <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">chevron_right</span>
+                </button>
+            </div>
+            <button @onclick="@(() => _selectedDate = today)" style="background:none;border:1px solid var(--teal-current);border-radius:8px;padding:4px 12px;cursor:pointer;font-family:Poppins;font-size:0.7rem;color:var(--teal-deep);font-weight:600">Today</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">
+            @foreach (var dayName in new[] { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" })
+            {
+                <div style="text-align:center;padding:4px 0;font-size:0.65rem;font-weight:600;color:var(--slate)">@dayName</div>
+            }
+            @for (int i = 0; i < firstDayOfWeek; i++)
+            {
+                <div></div>
+            }
+            @foreach (var cd in calendarDates)
+            {
+                var isSelected = cd.Date == selected;
+                var isToday = cd.Date == today;
+                var bgColor = isSelected ? "var(--teal-deep)" : isToday ? "var(--teal-mist)" : "transparent";
+                var textColor = isSelected ? "white" : isToday ? "var(--teal-deep)" : "var(--ink)";
+                var hasEvents = cd.Due > 0 || cd.Overdue > 0 || cd.Payouts > 0;
+                <div style="text-align:center;padding:6px 2px;border-radius:10px;background:@bgColor;cursor:pointer;min-height:48px" @onclick="@(() => _selectedDate = cd.Date)">
+                    <p style="margin:0;font-size:0.8rem;font-weight:@(isToday || isSelected ? "700" : "500");color:@textColor">@cd.Date.Day</p>
+                    @if (hasEvents)
+                    {
+                        <div style="display:flex;justify-content:center;gap:3px;margin-top:2px;flex-wrap:wrap">
+                            @if (cd.Due > 0) { <div style="width:6px;height:6px;border-radius:3px;background:var(--warning-text)" title="@cd.Due due"></div> }
+                            @if (cd.Overdue > 0) { <div style="width:6px;height:6px;border-radius:3px;background:var(--error-text)" title="@cd.Overdue overdue"></div> }
+                            @if (cd.Payouts > 0) { <div style="width:6px;height:6px;border-radius:3px;background:var(--teal-current)" title="@cd.Payouts payouts"></div> }
+                        </div>
+                    }
                 </div>
             }
         </div>
     </div>
 
-    <div class="flex items-center justify-between">
-        <p style="margin:0;font-size:0.82rem;font-weight:700;color:var(--teal-root)">Upcoming Due Dates</p>
-        <span style="font-size:0.65rem;color:var(--teal-current);font-weight:600">@today.ToString("MMMM d, yyyy")</span>
+    <div class="card-white" style="padding:16px 20px;margin-top:12px">
+        <p style="margin:0 0 10px;font-size:0.85rem;font-weight:700;color:var(--teal-root)">@selected.ToString("MMMM d, yyyy")@(selected == today ? " — Today" : "")</p>
+        @if (selectedContribs.Count == 0 && selectedPayouts.Count == 0)
+        {
+            <div style="text-align:center;padding:16px">
+                <span class="material-icons-outlined" style="font-size:1.5rem;color:var(--teal-foam)">event_busy</span>
+                <p style="color:var(--slate);font-size:0.75rem;margin:6px 0">No events on this date</p>
+            </div>
+        }
+        @foreach (var c in selectedContribs)
+        {
+            <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--linen);border-radius:10px;margin-bottom:4px">
+                <span class="material-icons-outlined" style="font-size:18px;color:@(c.Status == "paid" ? "var(--success-text)" : c.Status == "late" ? "var(--error-text)" : "var(--warning-text)")">@(c.Status == "paid" ? "check_circle" : c.Status == "late" ? "warning" : "schedule")</span>
+                <div style="flex:1">
+                    <p style="margin:0;font-weight:600;font-size:0.78rem;color:var(--ink)">@c.MemberName</p>
+                    <p style="margin:1px 0 0;font-size:0.6rem;color:var(--slate)">@c.CycleName · Round @c.Round · @c.PaymentMethod</p>
+                </div>
+                <div style="text-align:right">
+                    <p style="margin:0;font-weight:700;font-size:0.8rem;color:var(--ink)">₱@c.Amount.ToString("N2")</p>
+                    <span class="@(c.Status == "paid" ? "status-paid" : c.Status == "late" ? "status-late" : "status-pending")" style="font-size:0.5rem">@c.Status</span>
+                </div>
+            </div>
+        }
+        @foreach (var po in selectedPayouts)
+        {
+            <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--teal-mist);border-radius:10px;margin-bottom:4px">
+                <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">account_balance</span>
+                <div style="flex:1">
+                    <p style="margin:0;font-weight:600;font-size:0.78rem;color:var(--ink)">@po.MemberName</p>
+                    <p style="margin:1px 0 0;font-size:0.6rem;color:var(--slate)">Payout · Round @po.Round</p>
+                </div>
+                <span class="status-released" style="font-size:0.5rem">RELEASED</span>
+            </div>
+        }
     </div>
 
-    @foreach (var c in upcoming)
+    @if (overdue.Count > 0)
     {
-        var daysLeft = (c.DueDate - today).Days;
-        <div class="card-white" style="padding:14px;display:flex;align-items:center;gap:12px">
-            <div style="width:44px;height:44px;border-radius:10px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;flex-direction:column;flex-shrink:0">
-                <p style="margin:0;font-size:0.65rem;font-weight:700;color:var(--teal-deep)">@c.DueDate.ToString("MMM")</p>
-                <p style="margin:0;font-size:0.95rem;font-weight:800;color:var(--teal-root)">@c.DueDate.Day</p>
+        <div class="card-white" style="padding:16px 20px;margin-top:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                <p style="margin:0;font-size:0.85rem;font-weight:700;color:var(--error-text)">Overdue Payments</p>
+                <span style="font-size:0.7rem;font-weight:700;color:var(--coral-ember)">₱@((overdueTotal + overdueInterest).ToString("N2")) total with 2% interest</span>
             </div>
-            <div style="flex:1;min-width:0">
-                <p style="margin:0;font-weight:600;font-size:0.82rem;color:var(--ink)">@c.MemberName</p>
-                <p style="margin:2px 0 0;font-size:0.65rem;color:var(--slate)">@c.CycleName · Round @c.Round</p>
-            </div>
-            <div style="text-align:right">
-                <p style="margin:0;font-weight:700;font-size:0.85rem;color:var(--coral-ember)">₱@c.Amount.ToString("N2")</p>
-                @if (daysLeft <= 2)
+            @foreach (var c in overdue.OrderBy(c => c.DueDate))
+            {
+                var daysLate = (today - c.DueDate.Date).Days;
+                var interestAmt = c.HasInterest ? c.InterestAmount : Math.Round(c.Amount * 0.02m, 2);
+                <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--error-bg);border-radius:10px;margin-bottom:4px">
+                    <span class="material-icons-outlined" style="font-size:18px;color:var(--error-text)">error</span>
+                    <div style="flex:1">
+                        <p style="margin:0;font-weight:600;font-size:0.78rem;color:var(--ink)">@c.MemberName</p>
+                        <p style="margin:1px 0 0;font-size:0.6rem;color:var(--slate)">@c.CycleName · Round @c.Round · @daysLate day@(daysLate == 1 ? "" : "s") overdue</p>
+                    </div>
+                    <div style="text-align:right">
+                        <p style="margin:0;font-weight:700;font-size:0.8rem;color:var(--ink)">₱@c.Amount.ToString("N2")</p>
+                        <span style="font-size:0.55rem;color:var(--error-text)">+ ₱@interestAmt.ToString("N2") interest</span>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    }
+
+    @if (_activeCategory == "assign")
+    {
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px">
+        <div class="card-white" style="padding:16px 20px">
+            <p style="margin:0 0 12px;font-size:0.8rem;font-weight:700;color:var(--teal-root)">Select Cycle</p>
+            <select @bind="@_assignCycleId" style="width:100%;padding:12px 14px;border:1.5px solid var(--stone);border-radius:12px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none">
+                <option value="">Choose a cycle</option>
+                @foreach (var cy in Data.Cycles.Where(c => c.Status == "active"))
                 {
-                    <span style="font-size:0.6rem;font-weight:600;color:var(--coral-ember)">Due in @daysLeft day@(daysLeft == 1 ? "" : "s")</span>
+                    <option value="@cy.Id">@cy.Name</option>
+                }
+            </select>
+
+            <p style="margin:16px 0 6px;font-size:0.8rem;font-weight:700;color:var(--teal-root)">Payout Frequency</p>
+            <select @bind="@_assignFrequency" style="width:100%;padding:12px 14px;border:1.5px solid var(--stone);border-radius:12px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none">
+                <option value="weekly">Weekly (7 days)</option>
+                <option value="biweekly">Bi-Weekly (14 days)</option>
+                <option value="monthly">Monthly (30 days)</option>
+            </select>
+
+            @if (!string.IsNullOrEmpty(_assignCycleId))
+            {
+                var cycle = Data.Cycles.FirstOrDefault(c => c.Id == _assignCycleId);
+                if (cycle != null)
+                {
+                    var freqDays = _assignFrequency == "weekly" ? 7 : _assignFrequency == "biweekly" ? 14 : 30;
+                    var scheduleDates = Enumerable.Range(0, cycle.TotalRounds).Select(r => cycle.StartDate.AddDays(r * freqDays)).ToList();
+                    var nextRound = Data.PayoutOrders.Count(p => p.CycleId == _assignCycleId);
+                    <div style="background:var(--linen);border-radius:10px;padding:10px 12px;margin:14px 0">
+                        <p style="margin:0 0 6px;font-size:0.65rem;font-weight:600;color:var(--slate)">Computed Payout Dates</p>
+                        <div style="display:flex;flex-wrap:wrap;gap:4px">
+                            @for (int i = 0; i < scheduleDates.Count; i++)
+                            {
+                                var isPast = scheduleDates[i] < DateTime.Today;
+                                var isCompleted = i < nextRound;
+                                var isPendingAssign = _selectedAssignMemberIds.Count > 0 && i >= nextRound && i < nextRound + _selectedAssignMemberIds.Count;
+                                var bg = isCompleted ? "var(--teal-mist)" : isPendingAssign ? "var(--coral-ember)" : isPast ? "var(--error-bg)" : "var(--surface)";
+                                var fg = isCompleted ? "var(--teal-deep)" : isPendingAssign ? "white" : isPast ? "var(--error-text)" : "var(--ink)";
+                                <div style="padding:3px 8px;border-radius:6px;background:@bg;font-size:0.55rem;font-weight:@(isPendingAssign ? "700" : "600");color:@fg">
+                                    R@(i + 1): @scheduleDates[i].ToString("MMM d")
+                                </div>
+                            }
+                        </div>
+                        @if (!_assignDate.HasValue && nextRound < scheduleDates.Count)
+                        {
+                            <button @onclick="@(() => _assignDate = scheduleDates[nextRound])" style="background:none;border:none;cursor:pointer;font-family:Poppins;padding:0;margin:6px 0 0;font-size:0.55rem;color:var(--teal-deep);font-weight:600;text-decoration:underline">Set next: Round @(nextRound + 1) — @scheduleDates[nextRound].ToString("MMM d, yyyy")</button>
+                        }
+                        else if (nextRound < scheduleDates.Count)
+                        {
+                            <div style="margin:6px 0 0;font-size:0.55rem;color:var(--teal-deep);font-weight:600">Round @(nextRound + 1): @scheduleDates[nextRound].ToString("MMM d, yyyy")</div>
+                        }
+                    </div>
+                }
+            }
+
+            <p style="margin:16px 0 10px;font-size:0.8rem;font-weight:700;color:var(--teal-root)">Pick Payout Date</p>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                <div style="display:flex;align-items:center;gap:8px">
+                    <button @onclick="@(() => _assignCalMonth = _assignCalMonth.AddMonths(-1))" style="background:none;border:1px solid var(--stone);border-radius:8px;padding:6px 8px;cursor:pointer;display:flex;align-items:center">
+                        <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">chevron_left</span>
+                    </button>
+                    <p style="margin:0;font-size:0.85rem;font-weight:700;color:var(--teal-root)">@_assignCalMonth.ToString("MMMM yyyy")</p>
+                    <button @onclick="@(() => _assignCalMonth = _assignCalMonth.AddMonths(1))" style="background:none;border:1px solid var(--stone);border-radius:8px;padding:6px 8px;cursor:pointer;display:flex;align-items:center">
+                        <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">chevron_right</span>
+                    </button>
+                </div>
+                <button @onclick="@(() => _assignDate = DateTime.Today)" style="background:none;border:1px solid var(--teal-current);border-radius:8px;padding:4px 12px;cursor:pointer;font-family:Poppins;font-size:0.7rem;color:var(--teal-deep);font-weight:600">Today</button>
+            </div>
+            @{
+                var acFirst = new DateTime(_assignCalMonth.Year, _assignCalMonth.Month, 1);
+                var acDays = DateTime.DaysInMonth(_assignCalMonth.Year, _assignCalMonth.Month);
+                var acStart = (int)acFirst.DayOfWeek;
+                var acLast = (int)new DateTime(_assignCalMonth.Year, _assignCalMonth.Month, acDays).DayOfWeek;
+            }
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">
+                @foreach (var dayName in new[] { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" })
+                {
+                    <div style="text-align:center;padding:4px 0;font-size:0.65rem;font-weight:600;color:var(--slate)">@dayName</div>
+                }
+                @for (int i = 0; i < acStart; i++)
+                {
+                    <div></div>
+                }
+                @{
+                    var calCycle = !string.IsNullOrEmpty(_assignCycleId) ? Data.Cycles.FirstOrDefault(c => c.Id == _assignCycleId) : null;
+                    var calFreq = _assignFrequency == "weekly" ? 7 : _assignFrequency == "biweekly" ? 14 : 30;
+                    HashSet<int> calAssignedRounds = calCycle != null ? Data.PayoutOrders.Where(p => p.CycleId == _assignCycleId).Select(p => p.Round).ToHashSet() : new();
+                }
+                @for (int d = 1; d <= acDays; d++)
+                {
+                    var dt = new DateTime(_assignCalMonth.Year, _assignCalMonth.Month, d);
+                    var sel = _assignDate.HasValue && _assignDate.Value == dt;
+                    var isToday = dt == DateTime.Today;
+                    var isScheduleDate = calCycle != null && Enumerable.Range(0, calCycle.TotalRounds).Any(r => calCycle.StartDate.AddDays(r * calFreq) == dt);
+                    var matchingRound = calCycle != null ? Enumerable.Range(0, calCycle.TotalRounds).FirstOrDefault(r => calCycle.StartDate.AddDays(r * calFreq) == dt) + 1 : 0;
+                    var isAssigned = isScheduleDate && calAssignedRounds.Contains(matchingRound);
+                    <div style="text-align:center;padding:6px 2px;border-radius:10px;background:@(sel ? "var(--teal-deep)" : isToday ? "var(--teal-mist)" : "transparent");cursor:pointer;min-height:48px;position:relative" @onclick="@(() => _assignDate = dt)">
+                        <p style="margin:0;font-size:0.8rem;font-weight:@(isToday || sel ? "700" : "500");color:@(sel ? "white" : isToday ? "var(--teal-deep)" : "var(--ink)")">@d</p>
+                        @if (isScheduleDate)
+                        {
+                            <div style="position:absolute;bottom:4px;left:50%;transform:translateX(-50%);display:flex;gap:3px">
+                                <div style="width:5px;height:5px;border-radius:50%;background:@(isAssigned ? "var(--teal-current)" : "var(--warning-text)")"></div>
+                            </div>
+                        }
+                    </div>
                 }
             </div>
         </div>
+
+        <div class="card-white" style="padding:16px 20px;display:flex;flex-direction:column">
+            @if (!string.IsNullOrEmpty(_assignCycleId))
+            {
+                var cycle = Data.Cycles.FirstOrDefault(c => c.Id == _assignCycleId);
+                var cycleMemberIds = Data.Contributions.Where(c => c.CycleId == _assignCycleId).Select(c => c.MemberId).Distinct().ToList();
+                var assignMembers = Data.Members.Where(m => cycleMemberIds.Contains(m.Id)).ToList();
+                var filteredMembers = assignMembers.Where(m =>
+                {
+                    if (_assignLevelFilter == "all") return true;
+                    var level = Cari.Compute(m.Id).Level;
+                    return level == _assignLevelFilter;
+                }).ToList();
+                filteredMembers = _assignSortBy switch
+                {
+                    "mri-desc" => filteredMembers.OrderByDescending(m => Cari.Compute(m.Id).Mri).ToList(),
+                    "mri-asc" => filteredMembers.OrderBy(m => Cari.Compute(m.Id).Mri).ToList(),
+                    _ => filteredMembers.OrderBy(m => m.FullName).ToList()
+                };
+                <p style="margin:0 0 10px;font-size:0.8rem;font-weight:700;color:var(--teal-root)">@cycle?.Name — Select Recipient</p>
+                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px">
+                    @foreach (var opt in new[] { ("all", "All"), ("Highly Reliable", "Highly Reliable"), ("Reliable", "Reliable") })
+                    {
+                        <button @onclick="@(() => _assignLevelFilter = opt.Item1)" style="padding:3px 10px;border-radius:999px;border:1px solid @(_assignLevelFilter == opt.Item1 ? "var(--teal-current)" : "var(--stone)");background:@(_assignLevelFilter == opt.Item1 ? "var(--teal-current)" : "transparent");color:@(_assignLevelFilter == opt.Item1 ? "white" : "var(--slate)");font-family:Poppins;font-size:0.6rem;font-weight:600;cursor:pointer">@opt.Item2</button>
+                    }
+                </div>
+                <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center">
+                    <span style="font-size:0.55rem;color:var(--slate);font-weight:600">Sort:</span>
+                    <select @bind="@_assignSortBy" style="padding:4px 8px;border:1px solid var(--stone);border-radius:6px;font-family:Poppins;font-size:0.6rem;color:var(--ink);background:var(--surface);outline:none">
+                        <option value="name">Name A-Z</option>
+                        <option value="mri-desc">MRI Highest</option>
+                        <option value="mri-asc">MRI Lowest</option>
+                    </select>
+                    <span style="font-size:0.55rem;color:var(--slate);margin-left:auto">@filteredMembers.Count of @assignMembers.Count members</span>
+                </div>
+                <div style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px">
+                    @foreach (var m in filteredMembers)
+                    {
+                        var cari = Cari.Compute(m.Id);
+                        var levelIcon = cari.Level == "Highly Reliable" ? "star" : cari.Level == "Reliable" ? "verified" : cari.Level == "Moderate Risk" ? "warning" : "error";
+                        var levelColor = cari.Level == "Highly Reliable" ? "var(--success-text)" : cari.Level == "Reliable" ? "var(--teal-current)" : cari.Level == "Moderate Risk" ? "var(--warning-text)" : "var(--error-text)";
+                        var hasReceivedPayout = Data.PayoutOrders.Any(p => p.CycleId == _assignCycleId && p.MemberId == m.Id && p.Status == "paid");
+                        var isChecked = _selectedAssignMemberIds.Contains(m.Id);
+                        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--stone);cursor:pointer;transition:all 0.1s;@(isChecked ? "border-color:var(--teal-current);background:var(--teal-mist)" : "")" @onclick="@(() => { if (isChecked) _selectedAssignMemberIds.Remove(m.Id); else _selectedAssignMemberIds.Add(m.Id); })">
+                            <div style="width:20px;height:20px;border-radius:4px;border:2px solid @(isChecked ? "var(--teal-deep)" : "var(--stone)");background:@(isChecked ? "var(--teal-deep)" : "transparent");display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                                @if (isChecked) { <span class="material-icons-outlined" style="font-size:14px;color:white">check</span> }
+                            </div>
+                            <div style="width:36px;height:36px;border-radius:50%;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                                <span style="font-weight:700;font-size:0.75rem;color:var(--teal-deep)">@m.FullName[..1]</span>
+                            </div>
+                            <div style="flex:1;min-width:0">
+                                <p style="margin:0;font-weight:600;font-size:0.75rem;color:var(--ink)">@m.FullName</p>
+                                <div style="display:flex;align-items:center;gap:4px;margin-top:1px">
+                                    <span class="material-icons-outlined" style="font-size:12px;color:@levelColor">@levelIcon</span>
+                                    <span style="font-size:0.6rem;color:var(--slate)">@cari.Level · @cari.Mri</span>
+                                </div>
+                            </div>
+                            @if (hasReceivedPayout)
+                            {
+                                <span class="status-paid" style="font-size:0.5rem">Received</span>
+                            }
+                        </div>
+                    }
+                </div>
+                <div style="margin-top:12px;display:flex;gap:8px">
+                    <button class="btn-primary" @onclick="@AssignPayouts" disabled="@(_selectedAssignMemberIds.Count == 0)" style="flex:1;justify-content:center;padding:10px;font-size:0.75rem">
+                        <span class="material-icons-outlined" style="font-size:16px">assignment</span>
+                        Assign @(_selectedAssignMemberIds.Count > 0 ? $"({_selectedAssignMemberIds.Count})" : "") Payouts
+                    </button>
+                    <button class="btn-coral" @onclick="@OpenWheel" style="padding:10px 14px;font-size:0.75rem;justify-content:center" title="Spin the Wheel">
+                        <span class="material-icons-outlined" style="font-size:16px">casino</span>
+                    </button>
+                </div>
+                <div style="display:flex;gap:6px;margin-top:6px;justify-content:center">
+                    <button @onclick="@(() => { _selectedAssignMemberIds = new HashSet<string>(assignMembers.Where(m => !Data.PayoutOrders.Any(p => p.CycleId == _assignCycleId && p.MemberId == m.Id && p.Status == "paid")).Select(m => m.Id)); })" style="background:none;border:none;cursor:pointer;font-family:Poppins;font-size:0.6rem;color:var(--teal-deep);font-weight:600;text-decoration:underline;padding:2px 6px">Select All Eligible</button>
+                    <button @onclick="@(() => _selectedAssignMemberIds.Clear())" style="background:none;border:none;cursor:pointer;font-family:Poppins;font-size:0.6rem;color:var(--slate);font-weight:500;text-decoration:underline;padding:2px 6px">Clear</button>
+                </div>
+                <div style="text-align:center;margin-top:4px">
+                    <span style="font-size:0.6rem;color:var(--slate)">Can't decide?</span>
+                    <button @onclick="@OpenWheel" style="background:none;border:none;cursor:pointer;font-family:Poppins;font-size:0.65rem;font-weight:600;color:var(--teal-deep);text-decoration:underline;padding:2px 4px">Spin the Wheel</button>
+                </div>
+            }
+            else
+            {
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
+                    <span class="material-icons-outlined" style="font-size:2.5rem;color:var(--teal-foam)">group</span>
+                    <p style="color:var(--slate);font-size:0.8rem;margin:8px 0 0">Select a cycle to see members</p>
+                </div>
+            }
+        </div>
+    </div>
     }
 
-    @if (upcoming.Count == 0)
+    @if (_activeCategory == "mri-schedule")
     {
-        <div style="text-align:center;padding:40px 20px">
-            <span class="material-icons-outlined" style="font-size:3rem;color:var(--teal-foam)">event_busy</span>
-            <p style="color:var(--slate);font-size:0.85rem;margin:8px 0 0">No upcoming dues</p>
+    <div class="card-white" style="padding:20px;margin-top:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+            <p style="margin:0;font-size:0.85rem;font-weight:700;color:var(--teal-root)">MRI-Based Schedule</p>
+            <span style="font-size:0.65rem;color:var(--slate);font-weight:500">System-optimized payout order</span>
         </div>
+        <select @bind="@_scheduleCycleId" style="width:100%;max-width:320px;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.75rem;color:var(--char);background:var(--surface);outline:none;margin-bottom:16px">
+            <option value="">Select a cycle</option>
+            @foreach (var cy in Data.Cycles.Where(c => c.Status == "active"))
+            {
+                <option value="@cy.Id">@cy.Name</option>
+            }
+        </select>
+
+        @if (!string.IsNullOrEmpty(_scheduleCycleId))
+        {
+            var cycle = Data.Cycles.FirstOrDefault(c => c.Id == _scheduleCycleId);
+            var contribMemberIds = Data.Contributions.Where(c => c.CycleId == _scheduleCycleId).Select(c => c.MemberId).Distinct().ToHashSet();
+            var allCycleMembers = Data.Members.Where(m => contribMemberIds.Contains(m.Id)).ToList();
+            if (allCycleMembers.Count == 0) allCycleMembers = Data.Members.ToList();
+            var memberScores = allCycleMembers.Select(m => {
+                var cari = Cari.Compute(m.Id);
+                var hasHistory = Data.Contributions.Any(c => c.MemberId == m.Id);
+                return new { Member = m, Score = cari.Mri, Level = cari.Level, HasHistory = hasHistory, Id = m.Id };
+            }).OrderByDescending(x => x.HasHistory ? x.Score : -1).ThenBy(x => x.Member?.FullName).ToList();
+            var hasApplied = Data.PayoutOrders.Any(p => p.CycleId == _scheduleCycleId && p.AssignmentMethod == "mri-schedule");
+            var noHistoryMembers = memberScores.Where(x => !x.HasHistory).ToList();
+            var withHistoryMembers = memberScores.Where(x => x.HasHistory).ToList();
+
+            <div style="background:var(--linen);border-radius:12px;padding:12px 16px;margin-bottom:14px">
+                <p style="margin:0;font-size:0.7rem;color:var(--slate)">Members with contribution history are ordered by MRI score. <strong>New members (no history) are placed last</strong> since there is no payment data to assess reliability.</p>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:16px">
+                @for (int i = 0; i < withHistoryMembers.Count; i++)
+                {
+                    var ms = withHistoryMembers[i];
+                    var levelColor = ms.Level == "Highly Reliable" ? "var(--success-text)" : ms.Level == "Reliable" ? "var(--teal-current)" : "var(--error-text)";
+                    <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--stone)">
+                        <div style="width:28px;height:28px;border-radius:50%;background:var(--teal-deep);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                            <span style="font-weight:700;font-size:0.7rem;color:white">@(i + 1)</span>
+                        </div>
+                        <div style="width:36px;height:36px;border-radius:50%;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                            <span style="font-weight:700;font-size:0.75rem;color:var(--teal-deep)">@ms.Member?.FullName?[..1]</span>
+                        </div>
+                        <div style="flex:1;min-width:0">
+                            <p style="margin:0;font-weight:600;font-size:0.78rem;color:var(--ink)">@ms.Member?.FullName</p>
+                            <p style="margin:1px 0 0;font-size:0.6rem;color:var(--slate)">Round @(i + 1) · @ms.Level</p>
+                        </div>
+                        <div style="text-align:right">
+                            <p style="margin:0;font-weight:700;font-size:0.85rem;color:@levelColor">@ms.Score</p>
+                            <span style="font-size:0.5rem;color:var(--slate)">MRI</span>
+                        </div>
+                    </div>
+                }
+                @if (noHistoryMembers.Count > 0)
+                {
+                    <div style="display:flex;align-items:center;gap:8px;padding:6px 0;margin:4px 0">
+                        <div style="flex:1;height:1px;background:var(--stone)"></div>
+                        <span style="font-size:0.55rem;color:var(--slate);font-weight:600;white-space:nowrap">New Members — No History</span>
+                        <div style="flex:1;height:1px;background:var(--stone)"></div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+                        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.65rem;color:var(--slate)">
+                            <input type="checkbox" @bind="_includeNewMembers" style="accent-color:var(--teal-deep)" />
+                            Include in schedule
+                        </label>
+                        <span style="font-size:0.55rem;color:var(--slate)">@noHistoryMembers.Count member@(noHistoryMembers.Count > 1 ? "s" : "")</span>
+                    </div>
+                    @foreach (var ms in noHistoryMembers)
+                    {
+                        <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:var(--linen);border:1px dashed var(--stone);opacity:@(_includeNewMembers ? "1" : "0.5")">
+                            <div style="width:28px;height:28px;border-radius:50%;background:var(--stone);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                                <span style="font-weight:700;font-size:0.65rem;color:var(--slate)">?</span>
+                            </div>
+                            <div style="width:36px;height:36px;border-radius:50%;background:var(--stone);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                                <span style="font-weight:700;font-size:0.75rem;color:var(--slate)">@ms.Member?.FullName?[..1]</span>
+                            </div>
+                            <div style="flex:1;min-width:0">
+                                <p style="margin:0;font-weight:600;font-size:0.78rem;color:var(--ink)">@ms.Member?.FullName</p>
+                                <p style="margin:1px 0 0;font-size:0.6rem;color:var(--slate)">New Member · No contribution data</p>
+                            </div>
+                            <div style="text-align:right">
+                                <span style="font-size:0.55rem;color:var(--slate);background:var(--surface);padding:2px 6px;border-radius:4px">No MRI</span>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                @if (hasApplied)
+                {
+                    <div style="display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--teal-mist);border-radius:8px">
+                        <span class="material-icons-outlined" style="font-size:16px;color:var(--success-text)">check_circle</span>
+                        <span style="font-size:0.7rem;font-weight:600;color:var(--teal-deep)">Schedule applied</span>
+                    </div>
+                    <button @onclick="@(() => ClearMriSchedule(_scheduleCycleId))" style="background:none;border:1px solid var(--stone);border-radius:8px;padding:8px 14px;cursor:pointer;font-family:Poppins;font-size:0.7rem;color:var(--slate)">
+                        <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">undo</span> Clear Schedule
+                    </button>
+                }
+                else
+                {
+                    var applyList = withHistoryMembers.Select(m => m.Member!.Id).ToList();
+                    if (_includeNewMembers) applyList.AddRange(noHistoryMembers.Select(m => m.Member!.Id));
+                    <button class="btn-primary" @onclick="@(() => ApplyMriSchedule(_scheduleCycleId, applyList))" disabled="@(withHistoryMembers.Count == 0 && !_includeNewMembers)" style="justify-content:center;padding:10px 20px;font-size:0.75rem">
+                        <span class="material-icons-outlined" style="font-size:16px">auto_graph</span>
+                        Apply MRI Schedule (@applyList.Count members)
+                    </button>
+                    <span style="font-size:0.6rem;color:var(--slate)">You can review and adjust in Assign tab.</span>
+                }
+            </div>
+        }
+        else
+        {
+            <div style="text-align:center;padding:20px">
+                <span class="material-icons-outlined" style="font-size:2.5rem;color:var(--teal-foam)">psychology</span>
+                <p style="color:var(--slate);font-size:0.8rem;margin:8px 0">Select a cycle to generate an MRI-optimized payout schedule</p>
+            </div>
+        }
+    </div>
     }
 </div>
 
@@ -77,7 +570,7 @@
     <div class="panel-overlay" @onclick="@(() => _showWheel = false)"></div>
     <div class="slide-panel">
         <div class="panel-header">
-            <h3>Spin the Wheel</h3>
+            <h3>@(_wheelCycleName ?? "Spin the Wheel")</h3>
             <button class="close-btn" @onclick="@(() => _showWheel = false)">
                 <span class="material-icons-outlined">close</span>
             </button>
@@ -92,51 +585,107 @@
             }
             else
             {
-                <div style="position:relative;width:240px;height:240px;flex-shrink:0">
-                    <div id="wheel" style="width:240px;height:240px;border-radius:50%;background:conic-gradient(@GetWheelGradient());transform:rotate(@_wheelRotation deg);transition:@(_isSpinning ? "transform 3s cubic-bezier(0.17,0.67,0.12,0.99)" : "none");box-shadow:0 4px 24px rgba(4,52,44,0.2);border:4px solid var(--teal-root)"></div>
-                    <div style="position:absolute;top:-14px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:20px solid var(--coral-ember);z-index:10;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.2))"></div>
-                    <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:32px;height:32px;border-radius:50%;background:var(--surface);box-shadow:0 2px 8px rgba(4,52,44,0.15);z-index:5;display:flex;align-items:center;justify-content:center"><span style="font-size:0.55rem;font-weight:800;color:var(--teal-root)">P</span></div>
+                var wheelMembers = Data.Members.Where(m => _wheelMembers.Contains(m.Id)).ToList();
+                var segDeg = 360.0 / wheelMembers.Count;
+                <div style="position:relative;width:260px;height:260px;flex-shrink:0">
+                    <div id="wheel" style="width:260px;height:260px;border-radius:50%;background:conic-gradient(@GetWheelGradient());transform:rotate(@_wheelRotation deg);transition:@(_isSpinning ? "transform 4s cubic-bezier(0.17,0.67,0.12,0.99)" : "none");box-shadow:0 6px 32px rgba(4,52,44,0.25);border:4px solid var(--teal-root);position:relative">
+                        @for (int i = 0; i < wheelMembers.Count; i++)
+                        {
+                            var angle = i * segDeg + segDeg / 2;
+                            <div style="position:absolute;top:50%;left:50%;width:120px;height:20px;margin-left:-60px;margin-top:-10px;transform:rotate(@(angle)deg) translateY(-70px);transform-origin:center center;text-align:center;pointer-events:none">
+                                <span style="font-size:0.55rem;font-weight:700;color:white;text-shadow:0 1px 3px rgba(0,0,0,0.5);white-space:nowrap;display:inline-block;max-width:110px;overflow:hidden;text-overflow:ellipsis">@wheelMembers[i].FullName</span>
+                            </div>
+                        }
+                    </div>
+                    <div style="position:absolute;top:-16px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:24px solid var(--coral-ember);z-index:10;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.3))"></div>
+                    <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;background:var(--surface);box-shadow:0 2px 8px rgba(4,52,44,0.2);z-index:5;display:flex;align-items:center;justify-content:center"><span style="font-size:0.6rem;font-weight:800;color:var(--teal-root)">P</span></div>
                 </div>
+
+                @if (!string.IsNullOrEmpty(_winner))
+                {
+                    <div style="background:linear-gradient(135deg,var(--teal-mist),var(--teal-foam));border-radius:16px;padding:16px 24px;width:100%;text-align:center;border:2px solid var(--teal-deep);box-shadow:0 4px 16px rgba(4,52,44,0.15)">
+                        <p style="margin:0;font-size:0.7rem;color:var(--teal-deep);font-weight:600;letter-spacing:1px;text-transform:uppercase">Winner</p>
+                        <p style="margin:6px 0 0;font-size:1.3rem;font-weight:800;color:var(--teal-root)">@_winner</p>
+                        <p style="margin:2px 0 0;font-size:0.6rem;color:var(--slate)">Congratulations!</p>
+                    </div>
+                }
             }
 
-            @if (!string.IsNullOrEmpty(_winner))
-            {
-                <div style="background:var(--teal-mist);border-radius:16px;padding:12px 20px;width:100%;text-align:center">
-                    <p style="margin:0;font-size:0.7rem;color:var(--teal-deep);font-weight:600">🎉 Winner</p>
-                    <p style="margin:4px 0 0;font-size:1.1rem;font-weight:800;color:var(--teal-root)">@_winner</p>
-                </div>
-            }
-
-            <button class="btn-coral" @onclick="@SpinWheel" disabled="@(_isSpinning || _wheelMembers.Count == 0)" style="width:100%;justify-content:center">
-                <span class="material-icons-outlined" style="font-size:16px">casino</span>
+            <button class="btn-coral" @onclick="@SpinWheel" disabled="@(_isSpinning || _wheelMembers.Count == 0)" style="width:100%;justify-content:center;padding:12px;font-size:0.85rem;font-weight:700;letter-spacing:1px">
+                <span class="material-icons-outlined" style="font-size:18px">casino</span>
                 @(_isSpinning ? "Spinning..." : "SPIN!")
             </button>
 
-            <div style="width:100%">
-                <p style="margin:0 0 8px;font-size:0.7rem;font-weight:600;color:var(--slate)">Members on Wheel (@_wheelMembers.Count selected)</p>
-                <div style="max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:4px">
-                    @foreach (var m in Data.Members)
-                    {
-                        var isSelected = _wheelMembers.Contains(m.Id);
-                        <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:@(isSelected ? "var(--teal-mist)" : "transparent");cursor:pointer" @onclick="@(() => ToggleMember(m.Id))">
-                            <div style="width:18px;height:18px;border-radius:4px;border:2px solid @(isSelected ? "var(--teal-deep)" : "var(--stone)");background:@(isSelected ? "var(--teal-deep)" : "transparent");display:flex;align-items:center;justify-content:center">
-                                @if (isSelected) { <span class="material-icons-outlined" style="font-size:14px;color:white">check</span> }
+            @if (_wheelMembers.Count >= 2)
+            {
+                var selectedForLegend = Data.Members.Where(m => _wheelMembers.Contains(m.Id)).ToList();
+                <div style="width:100%">
+                    <p style="margin:0 0 8px;font-size:0.7rem;font-weight:600;color:var(--slate)">Members on Wheel (@_wheelMembers.Count)</p>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+                        @for (int i = 0; i < selectedForLegend.Count; i++)
+                        {
+                            var color = _wheelColors[i % _wheelColors.Length];
+                            <div style="display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:6px;background:var(--linen)">
+                                <div style="width:12px;height:12px;border-radius:3px;background:@color;flex-shrink:0"></div>
+                                <span style="flex:1;font-size:0.65rem;font-weight:500;color:var(--ink)">@selectedForLegend[i].FullName</span>
+                                @if (_selectedAssignMemberIds.Contains(selectedForLegend[i].Id))
+                                {
+                                    <span class="material-icons-outlined" style="font-size:12px;color:var(--teal-deep)">touch_app</span>
+                                }
                             </div>
-                            <span style="flex:1;font-size:0.78rem;font-weight:@(isSelected ? "600" : "400");color:var(--ink)">@m.FullName</span>
-                            <span style="font-size:0.6rem;color:var(--slate)">@m.ReliabilityScore</span>
-                        </div>
-                    }
+                        }
+                    </div>
                 </div>
-            </div>
+            }
+
+            @if (_wheelCycleMembers.Count > 0)
+            {
+                <div style="width:100%">
+                    <p style="margin:0 0 8px;font-size:0.7rem;font-weight:600;color:var(--slate)">Add members to the wheel</p>
+                    <div style="max-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:4px">
+                        @foreach (var m in Data.Members.Where(m => _wheelCycleMembers.Contains(m.Id)))
+                        {
+                            var isSelected = _wheelMembers.Contains(m.Id);
+                            <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:@(isSelected ? "var(--teal-mist)" : "transparent");cursor:pointer" @onclick="@(() => ToggleMember(m.Id))">
+                                <div style="width:18px;height:18px;border-radius:4px;border:2px solid @(isSelected ? "var(--teal-deep)" : "var(--stone)");background:@(isSelected ? "var(--teal-deep)" : "transparent");display:flex;align-items:center;justify-content:center">
+                                    @if (isSelected) { <span class="material-icons-outlined" style="font-size:14px;color:white">check</span> }
+                                </div>
+                                <span style="flex:1;font-size:0.78rem;font-weight:@(isSelected ? "600" : "400");color:var(--ink)">@m.FullName</span>
+                                @if (_selectedAssignMemberIds.Contains(m.Id))
+                                {
+                                    <span style="font-size:0.55rem;color:var(--teal-deep);font-weight:600;background:var(--teal-mist);padding:1px 6px;border-radius:4px">Selected</span>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
         </div>
     </div>
 }
 
 @code {
     [Inject] protected MockDataService Data { get; set; } = default!;
+    [Inject] protected CariScoreService Cari { get; set; } = default!;
+
+    DateTime _currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+    DateTime? _selectedDate = DateTime.Today;
+
+    string _activeCategory = "calendar";
+    string _assignCycleId = "";
+    HashSet<string> _selectedAssignMemberIds = new();
+    string _assignLevelFilter = "all";
+    string _assignSortBy = "name";
+    string _scheduleCycleId = "";
+    string _assignFrequency = "weekly";
+    bool _includeNewMembers = true;
+    DateTime? _assignDate;
+    DateTime _assignCalMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
 
     bool _showWheel;
     List<string> _wheelMembers = new();
+    List<string> _wheelCycleMembers = new();
+    string? _wheelCycleName;
     bool _isSpinning;
     string _winner = "";
     int _wheelRotation;
@@ -145,6 +694,61 @@
         "#0F6E56", "#D85A30", "#1D9E75", "#5DCAA5",
         "#993C1D", "#085041", "#9FE1CB", "#04342C"
     };
+
+    void PrevMonth() { _currentMonth = _currentMonth.AddMonths(-1); }
+    void NextMonth() { _currentMonth = _currentMonth.AddMonths(1); }
+
+    void AssignPayouts()
+    {
+        if (string.IsNullOrEmpty(_assignCycleId) || _selectedAssignMemberIds.Count == 0) return;
+        var cycle = Data.Cycles.FirstOrDefault(c => c.Id == _assignCycleId);
+        if (cycle == null) return;
+
+        var selectedMembers = _selectedAssignMemberIds
+            .Select(mid => Data.Members.FirstOrDefault(m => m.Id == mid))
+            .Where(m => m != null).ToList();
+
+        var withHistory = selectedMembers.Where(m => Data.Contributions.Any(c => c.MemberId == m!.Id)).ToList();
+        var noHistory = selectedMembers.Where(m => !Data.Contributions.Any(c => c.MemberId == m!.Id)).ToList();
+
+        var existingCount = Data.PayoutOrders.Count(p => p.CycleId == _assignCycleId);
+        var assignedRound = existingCount + 1;
+
+        foreach (var member in withHistory)
+        {
+            Data.AssignPayoutManual(_assignCycleId, member!.Id, assignedRound);
+            assignedRound++;
+        }
+        foreach (var member in noHistory)
+        {
+            Data.AssignPayoutManual(_assignCycleId, member!.Id, assignedRound);
+            assignedRound++;
+        }
+
+        _selectedAssignMemberIds.Clear();
+        _assignDate = null;
+    }
+
+    void OpenWheel()
+    {
+        if (!string.IsNullOrEmpty(_assignCycleId))
+        {
+            var cycle = Data.Cycles.FirstOrDefault(c => c.Id == _assignCycleId);
+            _wheelCycleName = cycle?.Name ?? "Spin the Wheel";
+            var cycleMemberIds = Data.Contributions.Where(c => c.CycleId == _assignCycleId).Select(c => c.MemberId).Distinct().ToList();
+            var receivedIds = Data.PayoutOrders.Where(p => p.CycleId == _assignCycleId && p.Status == "paid").Select(p => p.MemberId).ToHashSet();
+            _wheelCycleMembers = cycleMemberIds.Where(mid => !receivedIds.Contains(mid)).ToList();
+            _wheelMembers = new List<string>(_wheelCycleMembers);
+        }
+        else
+        {
+            _wheelCycleName = null;
+            _wheelCycleMembers = new();
+            _wheelMembers = new();
+        }
+        _winner = "";
+        _showWheel = true;
+    }
 
     void ToggleMember(string id)
     {
@@ -192,5 +796,41 @@
         await Task.Delay(3200);
         _isSpinning = false;
         StateHasChanged();
+    }
+
+    void ApplyMriSchedule(string cycleId, List<string> memberIdsInOrder)
+    {
+        var existing = Data.PayoutOrders.Where(p => p.CycleId == cycleId && p.AssignmentMethod == "mri-schedule").ToList();
+        foreach (var po in existing)
+            Data.PayoutOrders.Remove(po);
+
+        var allMembers = memberIdsInOrder.Select(id => Data.Members.FirstOrDefault(m => m.Id == id)).Where(m => m != null).ToList();
+        var withHistory = allMembers.Where(m => Data.Contributions.Any(c => c.MemberId == m!.Id)).ToList();
+        var noHistory = allMembers.Where(m => !Data.Contributions.Any(c => c.MemberId == m!.Id)).ToList();
+
+        var ordered = withHistory.OrderByDescending(m => Cari.Compute(m!.Id).Mri).ThenBy(m => m!.FullName).ToList();
+        ordered.AddRange(noHistory);
+
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            var member = ordered[i];
+            if (member == null) continue;
+            Data.PayoutOrders.Add(new PayoutOrder
+            {
+                Id = $"PO{cycleId}{i + 1}",
+                CycleId = cycleId,
+                MemberId = member.Id,
+                MemberName = member.FullName,
+                OrderIndex = i + 1,
+                Round = i + 1,
+                Status = "pending",
+                AssignmentMethod = "mri-schedule"
+            });
+        }
+    }
+
+    void ClearMriSchedule(string cycleId)
+    {
+        Data.PayoutOrders.RemoveAll(p => p.CycleId == cycleId && p.AssignmentMethod == "mri-schedule");
     }
 }

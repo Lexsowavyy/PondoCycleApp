@@ -6,7 +6,7 @@
     var idTypes = new[] { "Passport", "Driver's License", "UMID", "National ID", "Postal ID", "PRC ID", "Voter's ID", "Barangay ID" };
 }
 
-<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F1EFE8;padding:20px">
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F5F5F5;padding:20px">
     <div style="width:100%;max-width:680px;background:#F5F5F5;border-radius:24px;overflow:hidden;border:1px solid #D3D1C7;box-shadow:0 4px 24px rgba(15,110,86,0.08)">
         <div style="background:#04342C;padding:36px 20px 30px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
             <img src="images/logo (2).png" alt="PondoCycle" width="72" height="72" style="object-fit:contain" />
@@ -30,11 +30,11 @@
                 <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center">
                     <div style="width:80px;height:80px;border-radius:40px;background:#1D9E75;display:flex;align-items:center;justify-content:center;font-size:2.5rem;color:white">✓</div>
                     <p style="color:#2C2C2A;font-size:1.2rem;font-weight:700;margin:0">Verification Submitted!</p>
-                    <p style="color:#888780;font-size:0.8rem;margin:0;max-width:280px">Your documents are being reviewed. You'll be notified once verified.</p>
+                    <p style="color:#888780;font-size:0.8rem;margin:0;max-width:280px">Your join request has been submitted. The handler will review your application.</p>
                 </div>
             </div>
             <div style="display:flex;gap:12px">
-                <PcButton Label="Continue to Dashboard →" Variant="primary" OnClick="@(() => Nav.NavigateTo("/member/home"))" />
+                    <PcButton Label="@(string.IsNullOrEmpty(_groupId) ? "Continue to Dashboard →" : "Continue to Browse →")" Variant="primary" OnClick="@(() => Nav.NavigateTo(string.IsNullOrEmpty(_groupId) ? "/member/home" : "/member/browse"))" />
             </div>
         }
         else if (Step == 0)
@@ -96,11 +96,16 @@
                     </select>
                 </div>
 
-                <div>
-                    <div style="border:2px dashed #9FE1CB;border-radius:20px;padding:32px 20px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;background:#E1F5EE">
-                        <span style="font-size:1.8rem">📄</span>
-                        <p style="font-size:0.75rem;font-weight:600;color:#0F6E56;margin:0">Tap to Capture</p>
-                        <p style="font-size:0.65rem;color:#888780;margin:0">your ID</p>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                    <div style="border:2px dashed #9FE1CB;border-radius:20px;padding:28px 16px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;background:#E1F5EE">
+                        <span style="font-size:1.6rem">📄</span>
+                        <p style="font-size:0.7rem;font-weight:600;color:#0F6E56;margin:0">Front</p>
+                        <p style="font-size:0.6rem;color:#888780;margin:0">Tap to capture</p>
+                    </div>
+                    <div style="border:2px dashed #9FE1CB;border-radius:20px;padding:28px 16px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;background:#E1F5EE">
+                        <span style="font-size:1.6rem">📄</span>
+                        <p style="font-size:0.7rem;font-weight:600;color:#0F6E56;margin:0">Back</p>
+                        <p style="font-size:0.6rem;color:#888780;margin:0">Tap to capture</p>
                     </div>
                 </div>
             </div>
@@ -112,14 +117,14 @@
         }
         else if (Step == 2)
         {
-            <p style="font-size:0.85rem;font-weight:700;color:#2C2C2A;margin:0">Take a Selfie</p>
-            <p style="font-size:0.75rem;color:#888780;margin:0">Clear face photo against neutral background</p>
+            <p style="font-size:0.85rem;font-weight:700;color:#2C2C2A;margin:0">Selfie with ID</p>
+            <p style="font-size:0.75rem;color:#888780;margin:0">Your face and ID visible in one frame</p>
 
             <div style="display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:360px;min-height:360px;padding-right:4px">
                 <div style="border:2px dashed #9FE1CB;border-radius:20px;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;background:#E1F5EE">
-                    <span style="font-size:2rem">📷</span>
+                    <span style="font-size:2rem">🤳</span>
                     <p style="font-size:0.8rem;font-weight:600;color:#0F6E56;margin:0">Tap to Capture</p>
-                    <p style="font-size:0.65rem;color:#888780;margin:0">Ensure good lighting and clear visibility</p>
+                    <p style="font-size:0.65rem;color:#888780;margin:0">Hold your ID next to your face</p>
                 </div>
             </div>
 
@@ -156,6 +161,19 @@
                 <PcInputField InputId="facebookUrl" Label="Facebook Profile URL (optional)" Icon="public" Placeholder="https://facebook.com/yourprofile" Value="@_facebookUrl" ValueChanged="@((string v) => _facebookUrl = v)" />
                 <p style="font-size:0.65rem;color:#888780;margin:-8px 0 0">Helps handlers verify your real identity</p>
 
+                <div style="border-top:1px solid #D3D1C7;margin:4px 0"></div>
+                <p style="font-size:0.8rem;font-weight:700;color:#2C2C2A;margin:0">Emergency Contact</p>
+                <p style="font-size:0.65rem;color:#888780;margin:-2px 0 0">So we can reach your family if we can't reach you</p>
+
+                <PcInputField InputId="emergencyName" Label="Full Name of Relative" Icon="person" Placeholder="e.g. Maria Santos" Value="@_emergencyName" ValueChanged="@((string v) => _emergencyName = v)" />
+                <PcInputField InputId="emergencyPhone" Label="Contact Number" Icon="phone" Placeholder="09XXXXXXXXX" Value="@_emergencyPhone" ValueChanged="@((string v) => _emergencyPhone = v)" />
+                <PcInputField InputId="emergencyRelation" Label="Relationship" Icon="family_restroom" Placeholder="e.g. Mother, Spouse, Sibling" Value="@_emergencyRelation" ValueChanged="@((string v) => _emergencyRelation = v)" />
+
+                <div style="border-top:1px solid #D3D1C7;margin:4px 0"></div>
+                <p style="font-size:0.8rem;font-weight:700;color:#2C2C2A;margin:0">Current Location</p>
+                <p style="font-size:0.65rem;color:#888780;margin:-2px 0 0">City, Province or Barangay</p>
+                <PcInputField InputId="location" Label="Location" Icon="location_on" Placeholder="e.g. Barangay 123, Manila" Value="@_location" ValueChanged="@((string v) => _location = v)" />
+
                 <div style="background:#E1F5EE;border-radius:14px;padding:12px;border:1px solid #9FE1CB">
                     <p style="font-size:0.7rem;color:#085041;margin:0">⚠ This information helps prevent fraudulent activities. All data is kept confidential.</p>
                 </div>
@@ -185,6 +203,14 @@
                         <span style="color:#888780">Purpose</span>
                         <span style="color:#2C2C2A;font-weight:600">@(string.IsNullOrEmpty(_purposeSelect) ? "—" : _purposeSelect)</span>
                     </div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.75rem">
+                        <span style="color:#888780">Emergency Contact</span>
+                        <span style="color:#2C2C2A;font-weight:600">@(string.IsNullOrEmpty(_emergencyName) ? "—" : _emergencyName)</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.75rem">
+                        <span style="color:#888780">Location</span>
+                        <span style="color:#2C2C2A;font-weight:600">@(string.IsNullOrEmpty(_location) ? "—" : _location)</span>
+                    </div>
                 </div>
                 <div style="display:flex;gap:8px;align-items:center">
                     <input type="checkbox" id="agreeSubmit" @bind="@_agreeSubmit" style="accent-color:#0F6E56;width:18px;height:18px" />
@@ -203,6 +229,8 @@
 
 @code {
     [Inject] protected NavigationManager Nav { get; set; } = default!;
+    [Inject] protected MockDataService Data { get; set; } = default!;
+    [Inject] protected JoinRequestService JRS { get; set; } = default!;
 
     int Step = 0;
     bool _isComplete;
@@ -211,10 +239,62 @@
     string _occupation = "";
     string _income = "";
     string _facebookUrl = "";
+    string _emergencyName = "";
+    string _emergencyPhone = "";
+    string _emergencyRelation = "";
+    string _location = "";
     bool _agreeSubmit;
+    string _groupId = "";
+    PublicGroup? _targetGroup;
+
+    protected override void OnInitialized()
+    {
+        var uri = Nav.ToAbsoluteUri(Nav.Uri);
+        var q = uri.Query.TrimStart('?');
+        foreach (var pair in q.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = pair.Split('=', 2);
+            if (parts.Length == 2 && parts[0] == "groupId")
+                _groupId = Uri.UnescapeDataString(parts[1]);
+        }
+        _targetGroup = Data.PublicGroups.FirstOrDefault(g => g.Id == _groupId);
+    }
 
     void SubmitVerification()
     {
+        var member = Data.CurrentMember;
+        if (member != null)
+        {
+            member.IdType = _idType;
+            member.IdNumber = "ID-" + Guid.NewGuid().ToString("N")[..8].ToUpper();
+            member.Purpose = _purposeSelect;
+            member.Occupation = _occupation;
+            member.MonthlyIncome = _income;
+            member.FacebookUrl = _facebookUrl;
+            member.EmergencyContactName = _emergencyName;
+            member.EmergencyContactPhone = _emergencyPhone;
+            member.EmergencyContactRelation = _emergencyRelation;
+            member.Location = _location;
+            member.IsVerified = true;
+        }
+        if (_targetGroup != null && member != null)
+        {
+            JRS.Add(new JoinRequest
+            {
+                Id = "jr_" + DateTime.Now.Ticks,
+                CustomerId = member.Id,
+                CustomerName = member.FullName,
+                GroupId = _targetGroup.Id,
+                GroupName = _targetGroup.Name,
+                HandlerId = _targetGroup.HandlerId,
+                Employment = member.Occupation ?? _occupation,
+                Income = decimal.TryParse((member.MonthlyIncome ?? _income)?.Replace("₱","").Replace(",","") ?? "0", out var inc) ? inc : 0,
+                IdType = member.IdType ?? _idType,
+                Purpose = member.Purpose ?? _purposeSelect,
+                Status = "pending",
+                SubmittedAt = DateTime.Now
+            });
+        }
         _isComplete = true;
     }
 }

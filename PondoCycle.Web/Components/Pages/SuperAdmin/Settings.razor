@@ -1,0 +1,271 @@
+@page "/superadmin/settings"
+@layout SuperAdminLayout
+@inject MockDataService Data
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">Super Admin</p>
+        <h1 class="page-title">System Settings</h1>
+    </div>
+</div>
+
+<div class="page-body">
+    @if (_saved)
+    {
+        <div style="padding:10px 16px;background:var(--success-bg);color:var(--success-text);border-radius:10px;margin-bottom:16px;font-size:0.75rem;font-weight:600;display:flex;align-items:center;gap:8px">
+            <span class="material-icons-outlined" style="font-size:18px">check_circle</span> Settings saved successfully
+        </div>
+    }
+
+    <div style="max-width:660px;display:flex;flex-direction:column;gap:16px">
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Platform Configuration</p>
+            <div style="display:flex;flex-direction:column;gap:12px">
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Platform Name</label>
+                    <input type="text" @bind="@_platformName" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Platform Fee (%)</label>
+                    <input type="number" @bind="@_platformFee" min="0" step="0.5" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Default Late Interest (%)</label>
+                    <input type="number" @bind="@_lateInterest" min="0" step="0.5" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Max Members Per Cycle</label>
+                    <input type="number" @bind="@_maxMembers" min="2" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Cycle Grace Period (days)</label>
+                    <input type="number" @bind="@_gracePeriod" min="0" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Require Member Verification</label>
+                    <div style="display:flex;gap:8px">
+                        <button @onclick="@(() => _requireVerification = true)" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid @(_requireVerification ? "var(--teal-current)" : "var(--stone)");background:@(_requireVerification ? "var(--teal-mist)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink)">Yes</button>
+                        <button @onclick="@(() => _requireVerification = false)" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid @(!_requireVerification ? "var(--teal-current)" : "var(--stone)");background:@(!_requireVerification ? "var(--teal-mist)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink)">No</button>
+                    </div>
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Auto-approve Handlers</label>
+                    <div style="display:flex;gap:8px">
+                        <button @onclick="@(() => _autoApprove = true)" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid @(_autoApprove ? "var(--teal-current)" : "var(--stone)");background:@(_autoApprove ? "var(--teal-mist)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink)">Yes</button>
+                        <button @onclick="@(() => _autoApprove = false)" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid @(!_autoApprove ? "var(--teal-current)" : "var(--stone)");background:@(!_autoApprove ? "var(--teal-mist)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink)">No</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Policies &amp; Compliance</p>
+            <div style="display:flex;flex-direction:column;gap:12px">
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Max Late Payments Before Suspension</label>
+                    <input type="number" @bind="@_maxLatePayments" min="1" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Min Reliability Score for New Cycles</label>
+                    <input type="number" @bind="@_minReliability" min="0" max="100" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Support Contact Email</label>
+                    <input type="email" @bind="@_supportEmail" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Notification Email</label>
+                    <input type="email" @bind="@_notificationEmail" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+            </div>
+        </div>
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">SMS &amp; Email Gateway</p>
+            <div style="display:flex;flex-direction:column;gap:12px">
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">SMS Provider</label>
+                    <select @bind="@_smsProvider" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box;appearance:none;padding-right:20px">
+                        <option value="twilio">Twilio</option>
+                        <option value="semaphore">Semaphore</option>
+                        <option value="chikka">Chikka</option>
+                        <option value="none">None</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">SMS API Key</label>
+                    <input type="password" @bind="@_smsApiKey" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">SMS Sender Name</label>
+                    <input type="text" @bind="@_smsSender" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Email Provider</label>
+                    <select @bind="@_emailProvider" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box;appearance:none;padding-right:20px">
+                        <option value="sendgrid">SendGrid</option>
+                        <option value="smtp">SMTP</option>
+                        <option value="none">None</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Email API Key</label>
+                    <input type="password" @bind="@_emailApiKey" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+            </div>
+        </div>
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Payment Gateways</p>
+            <div style="display:flex;flex-direction:column;gap:12px">
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">GCash</label>
+                    <div style="display:flex;gap:8px;align-items:center">
+                        <button @onclick="@(() => _gcashEnabled = !_gcashEnabled)" style="padding:6px 14px;border-radius:8px;border:1.5px solid @(_gcashEnabled ? "var(--teal-current)" : "var(--stone)");background:@(_gcashEnabled ? "var(--teal-mist)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.75rem;font-weight:600;color:var(--ink)">@(_gcashEnabled ? "Enabled" : "Disabled")</button>
+                        <input type="text" placeholder="Merchant ID" @bind="@_gcashMerchantId" style="flex:1;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                    </div>
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Maya</label>
+                    <div style="display:flex;gap:8px;align-items:center">
+                        <button @onclick="@(() => _mayaEnabled = !_mayaEnabled)" style="padding:6px 14px;border-radius:8px;border:1.5px solid @(_mayaEnabled ? "var(--teal-current)" : "var(--stone)");background:@(_mayaEnabled ? "var(--teal-mist)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.75rem;font-weight:600;color:var(--ink)">@(_mayaEnabled ? "Enabled" : "Disabled")</button>
+                        <input type="text" placeholder="Merchant ID" @bind="@_mayaMerchantId" style="flex:1;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Security</p>
+            <div style="display:flex;flex-direction:column;gap:12px">
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Minimum Password Length</label>
+                    <input type="number" @bind="@_minPasswordLength" min="6" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Require Password Complexity</label>
+                    <div style="display:flex;gap:8px">
+                        <button @onclick="@(() => _requireComplexity = true)" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid @(_requireComplexity ? "var(--teal-current)" : "var(--stone)");background:@(_requireComplexity ? "var(--teal-mist)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink)">Yes</button>
+                        <button @onclick="@(() => _requireComplexity = false)" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid @(!_requireComplexity ? "var(--teal-current)" : "var(--stone)");background:@(!_requireComplexity ? "var(--teal-mist)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink)">No</button>
+                    </div>
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Session Timeout (minutes)</label>
+                    <input type="number" @bind="@_sessionTimeout" min="5" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Max Failed Login Attempts</label>
+                    <input type="number" @bind="@_maxLoginAttempts" min="1" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+            </div>
+        </div>
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Localization</p>
+            <div style="display:flex;flex-direction:column;gap:12px">
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Currency Symbol</label>
+                    <select @bind="@_currencySymbol" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box;appearance:none;padding-right:20px">
+                        <option value="₱">₱ (Philippine Peso)</option>
+                        <option value="$">$ (US Dollar)</option>
+                        <option value="€">€ (Euro)</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Timezone</label>
+                    <select @bind="@_timezone" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box;appearance:none;padding-right:20px">
+                        <option value="Asia/Manila">Asia/Manila (UTC+8)</option>
+                        <option value="Asia/Tokyo">Asia/Tokyo (UTC+9)</option>
+                        <option value="America/New_York">America/New_York (UTC-5)</option>
+                        <option value="UTC">UTC</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Date Format</label>
+                    <select @bind="@_dateFormat" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box;appearance:none;padding-right:20px">
+                        <option value="MMM dd, yyyy">MMM dd, yyyy</option>
+                        <option value="MM/dd/yyyy">MM/dd/yyyy</option>
+                        <option value="dd/MM/yyyy">dd/MM/yyyy</option>
+                        <option value="yyyy-MM-dd">yyyy-MM-dd</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Appearance</p>
+            <div style="display:flex;flex-direction:column;gap:12px">
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Primary Brand Color</label>
+                    <div style="display:flex;gap:8px;align-items:center">
+                        <input type="color" @bind="@_brandColor" style="width:48px;height:38px;padding:2px;border:1.5px solid var(--stone);border-radius:8px;cursor:pointer;background:none" />
+                        <input type="text" @bind="@_brandColor" style="flex:1;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:monospace;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                    </div>
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Logo URL</label>
+                    <input type="text" @bind="@_logoUrl" placeholder="https://pondocycle.com/logo.png" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Favicon URL</label>
+                    <input type="text" @bind="@_faviconUrl" placeholder="https://pondocycle.com/favicon.ico" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+            </div>
+        </div>
+
+        <button @onclick="@SaveSettings" style="padding:12px 32px;border-radius:12px;border:none;background:var(--teal-current);color:white;cursor:pointer;font-family:Poppins;font-size:0.9rem;font-weight:700;width:fit-content">
+            <span class="material-icons-outlined" style="font-size:18px;vertical-align:middle">save</span> Save Settings
+        </button>
+
+        <div class="card-white" style="text-align:center">
+            <p style="margin:0 0 4px;font-size:0.75rem;color:var(--slate)">Data is currently loaded from seed — settings UI ready for persistence</p>
+            <p style="margin:0;font-size:0.65rem;color:var(--teal-current);font-weight:600">Super Admin: @Data.CurrentSuperAdmin?.Email</p>
+        </div>
+    </div>
+</div>
+
+@code {
+    string _platformName = "PondoCycle";
+    decimal _platformFee = 5.0m;
+    decimal _lateInterest = 2.0m;
+    int _maxMembers = 20;
+    int _gracePeriod = 3;
+    bool _requireVerification = true;
+    bool _autoApprove = false;
+    int _maxLatePayments = 3;
+    int _minReliability = 40;
+    string _supportEmail = "support@pondocycle.com";
+    string _notificationEmail = "notifications@pondocycle.com";
+
+    string _smsProvider = "semaphore";
+    string _smsApiKey = "sk_live_••••••••••••••••";
+    string _smsSender = "PondoCycle";
+    string _emailProvider = "sendgrid";
+    string _emailApiKey = "SG.•••••••••••••••••••••••••••••";
+
+    bool _gcashEnabled = true;
+    string _gcashMerchantId = "gcash_merchant_01";
+    bool _mayaEnabled = true;
+    string _mayaMerchantId = "maya_merchant_01";
+
+    int _minPasswordLength = 8;
+    bool _requireComplexity = true;
+    int _sessionTimeout = 60;
+    int _maxLoginAttempts = 5;
+
+    string _currencySymbol = "₱";
+    string _timezone = "Asia/Manila";
+    string _dateFormat = "MMM dd, yyyy";
+
+    string _brandColor = "#008080";
+    string _logoUrl = "";
+    string _faviconUrl = "";
+
+    bool _saved;
+
+    void SaveSettings()
+    {
+        _saved = true;
+    }
+}

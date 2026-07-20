@@ -1,0 +1,306 @@
+@page "/superadmin/payouts"
+@layout SuperAdminLayout
+@inject MockDataService Data
+@inject IJSRuntime JS
+
+@{
+    var allPayouts = Data.PayoutOrders.ToList();
+    var paidCount = allPayouts.Count(p => p.Status == "paid");
+    var pendingCount = allPayouts.Count(p => p.Status == "pending");
+    var skippedCount = allPayouts.Count(p => p.Status == "skipped");
+    var totalReleased = allPayouts.Where(p => p.Status == "paid").Sum(p => {
+        var cycle = Data.Cycles.FirstOrDefault(c => c.Id == p.CycleId);
+        return cycle != null ? cycle.ContributionAmount * cycle.MemberCount : 0;
+    });
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">Super Admin</p>
+        <h1 class="page-title">Payout Audit</h1>
+    </div>
+    <div class="header-actions">
+        <span style="font-size:0.72rem;color:var(--teal-current);background:var(--teal-mist);padding:4px 12px;border-radius:999px;font-weight:600">@allPayouts.Count records</span>
+    </div>
+</div>
+
+<div class="page-body">
+    <div class="stat-cards-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:32px">receipt_long</span>
+                <p class="stat-label" style="margin:0">Total Orders</p>
+                <p class="stat-sub">(@allPayouts.Count total)</p>
+            </div>
+            <p class="stat-num">@allPayouts.Count</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--success-text);font-size:32px">check_circle</span>
+                <p class="stat-label" style="margin:0">Paid</p>
+                <p class="stat-sub">Released</p>
+            </div>
+            <p class="stat-num">@paidCount</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--warning-text);font-size:32px">schedule</span>
+                <p class="stat-label" style="margin:0">Pending</p>
+                <p class="stat-sub">Awaiting release</p>
+            </div>
+            <p class="stat-num">@pendingCount</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--slate);font-size:32px">skip_next</span>
+                <p class="stat-label" style="margin:0">Skipped</p>
+                <p class="stat-sub">Rescheduled</p>
+            </div>
+            <p class="stat-num">@skippedCount</p>
+        </div>
+    </div>
+
+    <div class="filter-bar" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:center;background:var(--surface);border-radius:16px;padding:12px 16px">
+        <div style="flex:1;min-width:160px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">search</span>
+            <input type="text" @bind="@_search" placeholder="Search by member or cycle..." style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%" />
+        </div>
+        <div style="flex:1;min-width:100px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">status</span>
+            <select @bind="@_filterStatus" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%;cursor:pointer;appearance:none;padding-right:20px">
+                <option value="all">All Status</option>
+                <option value="paid">Paid</option>
+                <option value="pending">Pending</option>
+                <option value="skipped">Skipped</option>
+            </select>
+        </div>
+        <div style="flex:1;min-width:120px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">payments</span>
+            <select @bind="@_filterPayment" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%;cursor:pointer;appearance:none;padding-right:20px">
+                <option value="all">All Methods</option>
+                <option value="Cash">Cash</option>
+                <option value="GCash">GCash</option>
+                <option value="Maya">Maya</option>
+            </select>
+        </div>
+        <div style="flex:1;min-width:100px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">casino</span>
+            <select @bind="@_filterAssignment" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%;cursor:pointer;appearance:none;padding-right:20px">
+                <option value="all">All Assignments</option>
+                <option value="spin the wheel">Spin the Wheel</option>
+                <option value="manual">Manual</option>
+                <option value="MRI assign">MRI Assign</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="responsive-table">
+        <table style="width:100%;border-collapse:collapse;font-size:0.8rem">
+            <thead>
+                <tr style="border-bottom:1px solid var(--stone)">
+                    <th style="text-align:left;padding:10px 12px;color:var(--slate);font-weight:600">ID</th>
+                    <th style="text-align:left;padding:10px 12px;color:var(--slate);font-weight:600">Member</th>
+                    <th style="text-align:left;padding:10px 12px;color:var(--slate);font-weight:600">Cycle</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">Round</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">Method</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">Payment</th>
+                    <th style="text-align:right;padding:10px 12px;color:var(--slate);font-weight:600">Amount</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">Status</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">Released</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">Confirmed</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in FilteredPayouts)
+                {
+                    var cycle = Data.Cycles.FirstOrDefault(c => c.Id == p.CycleId);
+                    var amount = cycle != null ? cycle.ContributionAmount * cycle.MemberCount : 0;
+                    <tr style="border-bottom:1px solid var(--stone)">
+                        <td style="padding:10px 12px;font-size:0.65rem;font-family:monospace;font-weight:600;color:var(--slate)">@FormatId(p.Id, "P")</td>
+                        <td style="padding:10px 12px;font-weight:600;font-size:0.78rem">@p.MemberName</td>
+                        <td style="padding:10px 12px;color:var(--slate);font-size:0.72rem">@p.CycleName</td>
+                        <td style="padding:10px 12px;text-align:center;font-weight:600">@p.Round</td>
+                        <td style="padding:10px 12px;text-align:center;text-transform:capitalize;font-size:0.65rem;color:var(--slate)">@(p.AssignmentMethod.Contains("rescheduled") ? "Rescheduled" : p.AssignmentMethod)</td>
+                        <td style="padding:10px 12px;text-align:center;font-size:0.72rem">@(!string.IsNullOrEmpty(p.PaymentMethod) ? p.PaymentMethod : "—")</td>
+                        <td style="padding:10px 12px;text-align:right;font-weight:700">@amount.ToString("N2")</td>
+                        <td style="padding:10px 12px;text-align:center">
+                            <span style="color:@(p.Status == "paid" ? "var(--success-text)" : p.Status == "skipped" ? "var(--error-text)" : "var(--warning-text)");font-weight:600;font-size:0.65rem">@p.Status</span>
+                        </td>
+                        <td style="padding:10px 12px;text-align:center;font-size:0.65rem;color:var(--slate)">@(p.PaidAt?.ToString("MMM d, yyyy") ?? "—")</td>
+                        <td style="padding:10px 12px;text-align:center;font-size:0.65rem;color:var(--slate)">@(p.ReceivedAt?.ToString("MMM d, yyyy") ?? "—")</td>
+                        <td style="padding:10px 12px;text-align:center">
+                            <button @onclick="@(() => OpenView(p.Id))" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--teal-current)" title="View">
+                                <span class="material-icons-outlined" style="font-size:18px;vertical-align:middle">visibility</span>
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @if (!FilteredPayouts.Any())
+                {
+                    <tr>
+                        <td colspan="10" style="text-align:center;padding:32px;color:var(--slate);font-size:0.8rem">No payout orders match your filters</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (_viewPayout != null)
+{
+    var p = _viewPayout;
+    var cycle = Data.Cycles.FirstOrDefault(c => c.Id == p.CycleId);
+    var amount = cycle != null ? cycle.ContributionAmount * cycle.MemberCount : 0;
+    var isRescheduled = p.AssignmentMethod.Contains("rescheduled");
+
+    <div style="position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.4)" @onclick="@(() => _viewPayout = null)">
+        <div class="view-modal" style="background:white;border-radius:20px;max-width:600px;width:100%;max-height:85vh;overflow-y:auto;padding:28px;position:relative" @onclick:stopPropagation>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px">
+                <div>
+                    <div style="display:flex;align-items:center;gap:10px">
+                        <div style="width:40px;height:40px;border-radius:12px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;font-size:1rem;font-weight:800;color:var(--teal-current)">
+                            <span class="material-icons-outlined" style="font-size:20px">monetization_on</span>
+                        </div>
+                        <div>
+                            <p style="margin:0;font-weight:700;font-size:1rem;color:var(--ink)">@p.MemberName</p>
+                            <p style="margin:1px 0 0;font-size:0.68rem;color:var(--slate)">@p.CycleName · Round @p.Round</p>
+                        </div>
+                    </div>
+                </div>
+                <button @onclick="@(() => _viewPayout = null)" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--slate)">
+                    <span class="material-icons-outlined" style="font-size:24px">close</span>
+                </button>
+            </div>
+
+            <div class="modal-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                <div class="card-white" style="margin:0">
+                    <p style="margin:0 0 10px;font-weight:700;font-size:0.8rem;color:var(--ink)">Payout Details</p>
+                    <div style="display:flex;flex-direction:column;gap:4px;font-size:0.72rem">
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Member</span><span style="color:var(--ink);font-weight:600">@p.MemberName</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Cycle</span><span style="color:var(--ink);font-weight:500">@p.CycleName</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Round</span><span style="color:var(--ink);font-weight:600">@p.Round</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Amount</span><span style="color:var(--ink);font-weight:700">@amount.ToString("N2")</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Assignment</span><span style="color:var(--ink);font-weight:500;text-transform:capitalize">@(isRescheduled ? "Rescheduled" : p.AssignmentMethod)</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Payment</span><span style="color:var(--ink);font-weight:500">@(!string.IsNullOrEmpty(p.PaymentMethod) ? p.PaymentMethod : "Not set")</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Order Index</span><span style="color:var(--ink);font-weight:500">#@p.OrderIndex</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Status</span>
+                            <span style="font-weight:600;color:@(p.Status == "paid" ? "var(--success-text)" : p.Status == "skipped" ? "var(--error-text)" : "var(--warning-text)")">@p.Status</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-white" style="margin:0">
+                    <p style="margin:0 0 10px;font-weight:700;font-size:0.8rem;color:var(--ink)">Timeline</p>
+                    <div style="display:flex;flex-direction:column;gap:12px">
+                        <div style="display:flex;align-items:center;gap:10px">
+                            <div style="width:32px;height:32px;border-radius:16px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                                <span class="material-icons-outlined" style="font-size:16px;color:var(--teal-current)">event</span>
+                            </div>
+                            <div>
+                                <p style="margin:0;font-size:0.72rem;font-weight:600;color:var(--ink)">Assigned</p>
+                                <p style="margin:0;font-size:0.62rem;color:var(--slate)">@(p.AssignedAt?.ToString("MMM dd, yyyy HH:mm") ?? "—")</p>
+                            </div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:10px">
+                            <div style="width:32px;height:32px;border-radius:16px;background:@(p.PaidAt != null ? "var(--teal-mist)" : "var(--linen)");display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                                <span class="material-icons-outlined" style="font-size:16px;color:@(p.PaidAt != null ? "var(--success-text)" : "var(--slate)")">@(p.PaidAt != null ? "check_circle" : "radio_button_unchecked")</span>
+                            </div>
+                            <div>
+                                <p style="margin:0;font-size:0.72rem;font-weight:600;color:var(--ink)">Released</p>
+                                <p style="margin:0;font-size:0.62rem;color:var(--slate)">@(p.PaidAt?.ToString("MMM dd, yyyy HH:mm") ?? "Not yet released")</p>
+                            </div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:10px">
+                            <div style="width:32px;height:32px;border-radius:16px;background:@(p.ReceivedAt != null ? "var(--teal-mist)" : "var(--linen)");display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                                <span class="material-icons-outlined" style="font-size:16px;color:@(p.ReceivedAt != null ? "var(--success-text)" : "var(--slate)")">@(p.ReceivedAt != null ? "verified" : "radio_button_unchecked")</span>
+                            </div>
+                            <div>
+                                <p style="margin:0;font-size:0.72rem;font-weight:600;color:var(--ink)">Confirmed</p>
+                                <p style="margin:0;font-size:0.62rem;color:var(--slate)">@(p.ReceivedAt?.ToString("MMM dd, yyyy HH:mm") ?? "Not yet confirmed")</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
+                @if (p.Status == "pending")
+                {
+                    <button @onclick="@(() => ConfirmMarkPaid(p.Id, p.MemberName))" style="padding:8px 18px;border-radius:10px;border:1.5px solid var(--success-text);background:transparent;cursor:pointer;font-family:Poppins;font-size:0.75rem;font-weight:600;color:var(--success-text);width:fit-content">
+                        Mark as Paid
+                    </button>
+                    <button @onclick="@(() => ConfirmSkip(p.Id, p.MemberName))" style="padding:8px 18px;border-radius:10px;border:1.5px solid var(--error-text);background:transparent;cursor:pointer;font-family:Poppins;font-size:0.75rem;font-weight:600;color:var(--error-text);width:fit-content">
+                        Skip & Reschedule
+                    </button>
+                }
+                @if (p.Status == "paid" && p.ReceivedAt == null)
+                {
+                    <button @onclick="@(() => ConfirmMarkReceived(p.Id))" style="padding:8px 18px;border-radius:10px;border:1.5px solid var(--teal-current);background:transparent;cursor:pointer;font-family:Poppins;font-size:0.75rem;font-weight:600;color:var(--teal-current);width:fit-content">
+                        Confirm Receipt
+                    </button>
+                }
+                <button @onclick="@(() => _viewPayout = null)" style="padding:8px 18px;border-radius:10px;border:1.5px solid var(--stone);background:transparent;cursor:pointer;font-family:Poppins;font-size:0.75rem;font-weight:600;color:var(--slate);width:fit-content">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    string _search = "";
+    string _filterStatus = "all";
+    string _filterPayment = "all";
+    string _filterAssignment = "all";
+    PayoutOrder? _viewPayout = null;
+
+    IEnumerable<PayoutOrder> FilteredPayouts =>
+        Data.PayoutOrders.Where(p =>
+            (string.IsNullOrWhiteSpace(_search) ||
+                p.MemberName.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                p.CycleName.Contains(_search, StringComparison.OrdinalIgnoreCase)) &&
+            (_filterStatus == "all" || p.Status == _filterStatus) &&
+            (_filterPayment == "all" || p.PaymentMethod == _filterPayment) &&
+            (_filterAssignment == "all" ||
+                (_filterAssignment == "spin the wheel" && (p.AssignmentMethod == "spin the wheel" || p.AssignmentMethod == "spin the wheel_rescheduled")) ||
+                (_filterAssignment == "manual" && (p.AssignmentMethod == "manual" || p.AssignmentMethod == "manual_rescheduled")) ||
+                (_filterAssignment == "MRI assign" && (p.AssignmentMethod == "MRI assign" || p.AssignmentMethod == "MRI assign_rescheduled")))
+        ).OrderByDescending(p => p.PaidAt ?? p.AssignedAt);
+
+    string FormatId(string id, string prefix) => $"{prefix}{new string(id.SkipWhile(c => !char.IsDigit(c)).ToArray()).PadLeft(3, '0')}";
+
+    void OpenView(string id)
+    {
+        _viewPayout = Data.PayoutOrders.FirstOrDefault(p => p.Id == id);
+    }
+
+    async Task ConfirmMarkPaid(string id, string name)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", $"Mark payout for \"{name}\" as paid?");
+        if (confirmed)
+        {
+            Data.MarkPayoutPaid(id);
+            _viewPayout = Data.PayoutOrders.FirstOrDefault(p => p.Id == id);
+        }
+    }
+
+    async Task ConfirmSkip(string id, string name)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", $"Skip and reschedule payout for \"{name}\"? They will move to the end of the queue.");
+        if (confirmed)
+        {
+            Data.SkipPayout(id);
+            _viewPayout = null;
+        }
+    }
+
+    async Task ConfirmMarkReceived(string id)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", $"Confirm that the member received this payout?");
+        if (confirmed)
+        {
+            Data.MarkPayoutReceived(id);
+            _viewPayout = Data.PayoutOrders.FirstOrDefault(p => p.Id == id);
+        }
+    }
+}

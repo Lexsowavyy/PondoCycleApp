@@ -1,0 +1,292 @@
+@page "/superadmin/audit-logs"
+@layout SuperAdminLayout
+@inject MockDataService Data
+@inject IJSRuntime JS
+
+@{
+    var logs = GetAuditLogs();
+    var successCount = logs.Count(l => l.Status == "success");
+    var failedCount = logs.Count(l => l.Status == "failed");
+    var warningCount = logs.Count(l => l.Status == "warning");
+    var infoCount = logs.Count(l => l.Status == "info");
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">Super Admin</p>
+        <h1 class="page-title">Audit Logs</h1>
+    </div>
+    <div class="header-actions">
+        <button @onclick="ExportCsv" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:12px;border:1.5px solid var(--teal-current);background:transparent;cursor:pointer;font-family:Poppins;font-size:0.72rem;font-weight:600;color:var(--teal-current)">
+            <span class="material-icons-outlined" style="font-size:16px">download</span>
+            Export CSV
+        </button>
+        <span style="font-size:0.72rem;color:var(--teal-current);background:var(--teal-mist);padding:4px 12px;border-radius:999px;font-weight:600">@logs.Count entries</span>
+    </div>
+</div>
+
+<div class="page-body">
+    <div class="stat-cards-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--success-text);font-size:32px">check_circle</span>
+                <p class="stat-label" style="margin:0">Success</p>
+                <p class="stat-sub">Completed actions</p>
+            </div>
+            <p class="stat-num">@successCount</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--error-text);font-size:32px">cancel</span>
+                <p class="stat-label" style="margin:0">Failed</p>
+                <p class="stat-sub">Errors &amp; failures</p>
+            </div>
+            <p class="stat-num">@failedCount</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--warning-text);font-size:32px">warning</span>
+                <p class="stat-label" style="margin:0">Warnings</p>
+                <p class="stat-sub">Needs attention</p>
+            </div>
+            <p class="stat-num">@warningCount</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--slate);font-size:32px">info</span>
+                <p class="stat-label" style="margin:0">Info</p>
+                <p class="stat-sub">General events</p>
+            </div>
+            <p class="stat-num">@infoCount</p>
+        </div>
+    </div>
+
+    <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
+        <div style="display:flex;gap:4px;background:var(--surface);border-radius:12px;padding:3px;border:1.5px solid var(--stone)">
+            <button @onclick="@(() => _viewMode = "table")" style="padding:6px 14px;border-radius:9px;border:none;cursor:pointer;font-family:Poppins;font-size:0.72rem;font-weight:600;background:@(_viewMode == "table" ? "var(--teal-current)" : "transparent");color:@(_viewMode == "table" ? "white" : "var(--slate)")">
+                <span class="material-icons-outlined" style="font-size:16px;vertical-align:middle">table_rows</span> Table
+            </button>
+            <button @onclick="@(() => _viewMode = "timeline")" style="padding:6px 14px;border-radius:9px;border:none;cursor:pointer;font-family:Poppins;font-size:0.72rem;font-weight:600;background:@(_viewMode == "timeline" ? "var(--teal-current)" : "transparent");color:@(_viewMode == "timeline" ? "white" : "var(--slate)")">
+                <span class="material-icons-outlined" style="font-size:16px;vertical-align:middle">timeline</span> Timeline
+            </button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;flex:1;align-items:center;background:var(--surface);border-radius:16px;padding:8px 12px">
+            <div style="flex:1;min-width:120px;display:flex;align-items:center;gap:6px;background:white;border:1.5px solid var(--stone);border-radius:10px;padding:6px 10px">
+                <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">filter_list</span>
+                <select @bind="@_filterType" style="border:none;outline:none;font-family:Poppins;font-size:0.75rem;color:var(--ink);background:transparent;width:100%;cursor:pointer;appearance:none;padding-right:20px">
+                        <option value="all">All Types</option>
+                    <option value="system">System</option>
+                    <option value="admin">Admin Action</option>
+                    <option value="auth">Authentication</option>
+                    <option value="payout">Payout</option>
+                </select>
+            </div>
+            <div style="flex:1;min-width:120px;display:flex;align-items:center;gap:6px;background:white;border:1.5px solid var(--stone);border-radius:10px;padding:6px 10px">
+                <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">flag</span>
+                <select @bind="@_filterStatus" style="border:none;outline:none;font-family:Poppins;font-size:0.75rem;color:var(--ink);background:transparent;width:100%;cursor:pointer;appearance:none;padding-right:20px">
+                    <option value="all">All Statuses</option>
+                    <option value="success">Success</option>
+                    <option value="failed">Failed</option>
+                    <option value="warning">Warning</option>
+                    <option value="info">Info</option>
+                </select>
+            </div>
+            <div style="flex:2;min-width:140px;display:flex;align-items:center;gap:6px;background:white;border:1.5px solid var(--stone);border-radius:10px;padding:6px 10px">
+                <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">search</span>
+                <input type="text" @bind="@_search" placeholder="Search logs..." style="border:none;outline:none;font-family:Poppins;font-size:0.75rem;color:var(--ink);background:transparent;width:100%" />
+            </div>
+        </div>
+    </div>
+
+    @if (_viewMode == "table")
+    {
+        <div class="responsive-table">
+            <table style="width:100%;border-collapse:collapse;font-size:0.78rem">
+                <thead>
+                    <tr style="border-bottom:1px solid var(--stone);position:sticky;top:0;background:var(--surface)">
+                        <th style="text-align:left;padding:8px 10px;color:var(--slate);font-weight:600">ID</th>
+                        <th style="text-align:left;padding:8px 10px;color:var(--slate);font-weight:600">Timestamp</th>
+                        <th style="text-align:left;padding:8px 10px;color:var(--slate);font-weight:600">Type</th>
+                        <th style="text-align:left;padding:8px 10px;color:var(--slate);font-weight:600">Status</th>
+                        <th style="text-align:left;padding:8px 10px;color:var(--slate);font-weight:600">Actor</th>
+                        <th style="text-align:left;padding:8px 10px;color:var(--slate);font-weight:600">Action</th>
+                        <th style="text-align:left;padding:8px 10px;color:var(--slate);font-weight:600">IP Address</th>
+                        <th style="text-align:left;padding:8px 10px;color:var(--slate);font-weight:600">Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in FilteredLogs)
+                    {
+                        <tr style="border-bottom:1px solid var(--stone);cursor:pointer" @onclick="@(() => _expandedId = _expandedId == log.GetHashCode() ? 0 : log.GetHashCode())">
+                            <td style="padding:8px 10px;font-size:0.65rem;font-family:monospace;font-weight:600;color:var(--slate)">@FormatId(log.Id, "A")</td>
+                            <td style="padding:8px 10px;white-space:nowrap;font-size:0.65rem;font-family:monospace">@log.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td style="padding:8px 10px">
+                                <span style="color:@GetTypeColor(log.Type);font-size:0.6rem;font-weight:600;text-transform:capitalize">@log.Type</span>
+                            </td>
+                            <td style="padding:8px 10px">
+                                <span style="display:flex;align-items:center;gap:4px;font-weight:600;color:@GetStatusColor(log.Status)">
+                                    <span class="material-icons-outlined" style="font-size:16px">@GetStatusIcon(log.Status)</span>
+                                    <span style="text-transform:capitalize">@log.Status</span>
+                                </span>
+                            </td>
+                            <td style="padding:8px 10px;font-weight:600">@log.Actor</td>
+                            <td style="padding:8px 10px">@log.Action</td>
+                            <td style="padding:8px 10px;font-family:monospace;font-size:0.65rem;color:var(--char)">@log.IpAddress</td>
+                            <td style="padding:8px 10px;color:var(--slate);font-size:0.7rem">@log.Details</td>
+                        </tr>
+                        @if (_expandedId == log.GetHashCode())
+                        {
+                            <tr>
+                                <td colspan="7" style="padding:8px 16px 12px;background:var(--surface);font-size:0.7rem;color:var(--slate)">
+                                    <strong>Full Details:</strong> @log.Details<br />
+                                    <strong>Timestamp:</strong> @log.Timestamp.ToString("yyyy-MM-dd HH:mm:ss") UTC<br />
+                                    <strong>IP:</strong> @log.IpAddress · <strong>Actor:</strong> @log.Actor · <strong>Type:</strong> @log.Type · <strong>Status:</strong> @log.Status
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:500px;overflow-y:auto;padding:4px">
+            @{
+                var grouped = FilteredLogs.GroupBy(l => l.Timestamp.Date).OrderByDescending(g => g.Key);
+            }
+            @foreach (var day in grouped)
+            {
+                <div style="margin-bottom:8px">
+                    <p style="margin:0 0 6px;font-size:0.68rem;font-weight:700;color:var(--slate);text-transform:uppercase;letter-spacing:0.04em">@day.Key.ToString("MMMM dd, yyyy")</p>
+                    @foreach (var log in day.OrderByDescending(l => l.Timestamp))
+                    {
+                        <div style="display:flex;gap:12px;padding:10px 14px;background:var(--surface);border-radius:12px;margin-bottom:4px;border-left:3px solid @GetStatusColor(log.Status)">
+                            <div style="width:36px;height:36px;border-radius:18px;background:@GetTypeBg(log.Type);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                                <span class="material-icons-outlined" style="font-size:18px;color:@GetTypeColor(log.Type)">@GetTimelineIcon(log.Type)</span>
+                            </div>
+                            <div style="flex:1;min-width:0">
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                                    <p style="margin:0;font-size:0.78rem;font-weight:600;color:var(--ink)">@log.Action</p>
+                                    <span style="font-size:0.6rem;color:var(--slate);white-space:nowrap;font-family:monospace">@log.Timestamp.ToString("HH:mm:ss")</span>
+                                </div>
+                                <p style="margin:2px 0 0;font-size:0.68rem;color:var(--slate)">@log.Details</p>
+                                <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap">
+                                    <span style="font-size:0.6rem;color:var(--char);font-weight:600">@log.Actor</span>
+                                    <span style="color:@GetTypeColor(log.Type);font-size:0.55rem;font-weight:600;text-transform:capitalize">@log.Type</span>
+                                    <span style="font-size:0.6rem;color:var(--slate);font-family:monospace">@log.IpAddress</span>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @if (!FilteredLogs.Any())
+    {
+        <div style="text-align:center;padding:40px;color:var(--slate);font-size:0.8rem">No audit logs match your filters</div>
+    }
+</div>
+
+@code {
+    string _filterType = "all";
+    string _filterStatus = "all";
+    string _search = "";
+    string _viewMode = "table";
+    int _expandedId;
+
+    string FormatId(int id, string prefix) => $"{prefix}{id.ToString().PadLeft(3, '0')}";
+
+    List<AuditEntry> GetAuditLogs()
+    {
+        var logs = new List<AuditEntry>();
+        var now = DateTime.Now;
+        int i = 1;
+
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddMinutes(-2), Type = "system", Status = "success", Actor = "System", Action = "Auto-backup completed", IpAddress = "127.0.0.1", Details = "Database backup saved to /backups/auto_20260716.sql" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddMinutes(-5), Type = "admin", Status = "success", Actor = "Super Admin", Action = "Member activated", IpAddress = "192.168.1.1", Details = "Member Sofia Bautista (m1) reactivated" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddMinutes(-10), Type = "auth", Status = "success", Actor = "Super Admin", Action = "Login", IpAddress = "192.168.1.1", Details = "superadmin@gmail.com logged in" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddMinutes(-12), Type = "auth", Status = "success", Actor = "Marco Villanueva", Action = "Login", IpAddress = "192.168.1.42", Details = "marco@pondocycle.com logged in as handler" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddMinutes(-15), Type = "auth", Status = "success", Actor = "Sofia Bautista", Action = "Login", IpAddress = "10.0.0.25", Details = "sofia@email.com logged in as member" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddHours(-1), Type = "admin", Status = "warning", Actor = "Super Admin", Action = "Handler suspended", IpAddress = "192.168.1.1", Details = "Handler Marco Villanueva (h1) suspended — reason: compliance" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddHours(-2), Type = "payout", Status = "success", Actor = "System", Action = "Payout released", IpAddress = "127.0.0.1", Details = "18,000 released to Pedro Gonzales — Barangay Paluwagan R4" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddHours(-3), Type = "system", Status = "success", Actor = "System", Action = "Maintenance window", IpAddress = "127.0.0.1", Details = "Scheduled maintenance completed — downtime: 2min" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddHours(-5), Type = "auth", Status = "success", Actor = "Carlo Mendoza", Action = "Login", IpAddress = "10.0.0.32", Details = "carlo@email.com logged in as member" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddDays(-1), Type = "admin", Status = "success", Actor = "Super Admin", Action = "Settings changed", IpAddress = "192.168.1.1", Details = "Late interest updated from 1.5% to 2.0%" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddDays(-1), Type = "payout", Status = "success", Actor = "System", Action = "Payout confirmed", IpAddress = "127.0.0.1", Details = "18,000 confirmed by Carlo Mendoza — Market Vendors R2" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddDays(-2), Type = "auth", Status = "failed", Actor = "System", Action = "Failed login attempt", IpAddress = "203.0.113.50", Details = "Unknown email attempted login — device: Android" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddDays(-3), Type = "admin", Status = "success", Actor = "Super Admin", Action = "Backup restored", IpAddress = "192.168.1.1", Details = "Restored from backup 20260713_auto.sql" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddDays(-3), Type = "system", Status = "info", Actor = "System", Action = "Cache cleared", IpAddress = "127.0.0.1", Details = "All cached data invalidated by admin request" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddDays(-4), Type = "auth", Status = "failed", Actor = "System", Action = "Failed login attempt", IpAddress = "198.51.100.22", Details = "Invalid password for sofia@email.com — 2nd attempt" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddDays(-5), Type = "payout", Status = "warning", Actor = "System", Action = "Payout skipped", IpAddress = "127.0.0.1", Details = "Ana Reyes skipped — Barangay Paluwagan R6 — rescheduled" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddDays(-7), Type = "admin", Status = "success", Actor = "Super Admin", Action = "Module updated", IpAddress = "192.168.1.1", Details = "Literacy Module 'Paluwagan 101' description updated" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddDays(-8), Type = "auth", Status = "success", Actor = "Tia Santos", Action = "Login", IpAddress = "172.16.0.12", Details = "tia@gmail.com logged in as member" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddDays(-10), Type = "auth", Status = "success", Actor = "Marco Villanueva", Action = "Login", IpAddress = "192.168.1.42", Details = "marco@pondocycle.com logged in as handler" });
+        logs.Add(new AuditEntry { Id = i++, Timestamp = now.AddDays(-14), Type = "system", Status = "success", Actor = "System", Action = "Database optimized", IpAddress = "127.0.0.1", Details = "Index rebuild completed — duration: 45s" });
+
+        return logs.OrderByDescending(l => l.Timestamp).ToList();
+    }
+
+    List<AuditEntry> FilteredLogs =>
+        GetAuditLogs().Where(l =>
+            (string.IsNullOrWhiteSpace(_search) ||
+                l.Action.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                l.Actor.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                l.Details.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                l.IpAddress.Contains(_search, StringComparison.OrdinalIgnoreCase)) &&
+            (_filterType == "all" || l.Type == _filterType) &&
+            (_filterStatus == "all" || l.Status == _filterStatus)
+        ).ToList();
+
+    string GetTypeBg(string type) => type switch
+    {
+        "system" => "var(--teal-mist)", "admin" => "var(--warning-bg)", "auth" => "var(--error-bg)", "payout" => "var(--success-bg)", _ => "var(--linen)"
+    };
+
+    string GetTypeColor(string type) => type switch
+    {
+        "system" => "var(--teal-current)", "admin" => "var(--warning-text)", "auth" => "var(--error-text)", "payout" => "var(--success-text)", _ => "var(--slate)"
+    };
+
+    string GetStatusColor(string status) => status switch
+    {
+        "success" => "var(--success-text)", "failed" => "var(--error-text)", "warning" => "var(--warning-text)", _ => "var(--slate)"
+    };
+
+    string GetStatusIcon(string status) => status switch
+    {
+        "success" => "check_circle", "failed" => "cancel", "warning" => "warning", _ => "info"
+    };
+
+    string GetTimelineIcon(string type) => type switch
+    {
+        "system" => "settings", "admin" => "admin_panel_settings", "auth" => "lock", "payout" => "monetization_on", _ => "circle"
+    };
+
+    async Task ExportCsv()
+    {
+        var logs = FilteredLogs;
+        var csv = new System.Text.StringBuilder();
+        csv.AppendLine("Timestamp,Type,Status,Actor,Action,IP Address,Details");
+        foreach (var l in logs)
+            csv.AppendLine($"{l.Timestamp:yyyy-MM-dd HH:mm:ss},{l.Type},{l.Status},{l.Actor},{l.Action},{l.IpAddress},{l.Details}");
+
+        var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
+        var base64 = Convert.ToBase64String(bytes);
+        await JS.InvokeVoidAsync("eval", $"window.open('data:text/csv;base64,{base64}')");
+    }
+
+    class AuditEntry
+    {
+        public int Id { get; set; }
+        public DateTime Timestamp { get; set; }
+        public string Type { get; set; } = "";
+        public string Status { get; set; } = "info";
+        public string Actor { get; set; } = "";
+        public string Action { get; set; } = "";
+        public string IpAddress { get; set; } = "";
+        public string Details { get; set; } = "";
+    }
+}

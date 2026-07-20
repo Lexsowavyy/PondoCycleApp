@@ -16,10 +16,33 @@ public class AuthService
 
     public bool IsHandlerAuthenticated { get; private set; }
     public bool IsMemberAuthenticated { get; private set; }
+    public bool IsSuperAdminAuthenticated { get; private set; }
     public string CurrentHandlerId { get; private set; } = string.Empty;
     public string CurrentMemberId { get; private set; } = string.Empty;
+    public string CurrentSuperAdminId { get; private set; } = string.Empty;
 
     public event Action? OnAuthChange;
+
+    public SuperAdmin? AuthenticateSuperAdmin(string email, string password)
+    {
+        var sa = _data.SuperAdmins.FirstOrDefault(s => s.Email.Equals(email) && s.PasswordHash == password);
+        if (sa != null)
+        {
+            IsSuperAdminAuthenticated = true;
+            CurrentSuperAdminId = sa.Id;
+            _data.CurrentSuperAdmin = sa;
+            OnAuthChange?.Invoke();
+        }
+        return sa;
+    }
+
+    public void LogoutSuperAdmin()
+    {
+        IsSuperAdminAuthenticated = false;
+        CurrentSuperAdminId = string.Empty;
+        _data.CurrentSuperAdmin = null;
+        OnAuthChange?.Invoke();
+    }
 
     public async Task<Handler?> AuthenticateHandler(string email, string password)
     {
@@ -107,5 +130,5 @@ public class AuthService
         OnAuthChange?.Invoke();
     }
 
-    public bool IsAuthenticated => IsHandlerAuthenticated || IsMemberAuthenticated;
+    public bool IsAuthenticated => IsHandlerAuthenticated || IsMemberAuthenticated || IsSuperAdminAuthenticated;
 }

@@ -1,0 +1,329 @@
+@page "/superadmin/members"
+@layout SuperAdminLayout
+@inject MockDataService Data
+@inject IJSRuntime JS
+
+@{
+    var members = Data.Members;
+    var verified = members.Count(m => m.IsVerified);
+    var suspended = _suspendedIds.Count;
+    var archived = _archivedIds.Count;
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">Super Admin</p>
+        <h1 class="page-title">Members</h1>
+    </div>
+    <div class="header-actions">
+        <span style="font-size:0.72rem;color:var(--teal-current);background:var(--teal-mist);padding:4px 12px;border-radius:999px;font-weight:600">@members.Count total</span>
+    </div>
+</div>
+
+<div class="page-body">
+    <div class="stat-cards-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:32px">group</span>
+                <p class="stat-label" style="margin:0">Total Members</p>
+                <p class="stat-sub">(@members.Count total)</p>
+            </div>
+            <p class="stat-num">@members.Count</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--success-text);font-size:32px">verified</span>
+                <p class="stat-label" style="margin:0">Verified</p>
+                <p class="stat-sub">(@verified verified)</p>
+            </div>
+            <p class="stat-num">@verified</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--error-text);font-size:32px">block</span>
+                <p class="stat-label" style="margin:0">Suspended</p>
+                <p class="stat-sub">(@suspended suspended)</p>
+            </div>
+            <p class="stat-num">@suspended</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--slate);font-size:32px">archive</span>
+                <p class="stat-label" style="margin:0">Archived</p>
+                <p class="stat-sub">(@archived archived)</p>
+            </div>
+            <p class="stat-num">@archived</p>
+        </div>
+    </div>
+
+    <div class="filter-bar" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:center;background:var(--surface);border-radius:16px;padding:12px 16px">
+        <div style="flex:1;min-width:160px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">search</span>
+            <input type="text" @bind="@_search" placeholder="Search by name, email, or phone..." style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%" />
+        </div>
+        <div style="flex:1;min-width:120px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">verified</span>
+            <select @bind="@_filterVerified" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%;cursor:pointer">
+                <option value="all">All</option>
+                <option value="verified">Verified</option>
+                <option value="unverified">Unverified</option>
+            </select>
+        </div>
+        <div style="flex:1;min-width:120px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">signal_cellular_alt</span>
+            <select @bind="@_filterReliability" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%;cursor:pointer;appearance:none;padding-right:20px">
+                <option value="all">All Scores</option>
+                <option value="high">High (80+)</option>
+                <option value="moderate">Moderate (50-79)</option>
+                <option value="low">Low (0-49)</option>
+            </select>
+        </div>
+        <div style="flex:1;min-width:100px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">status</span>
+            <select @bind="@_filterStatus" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%;cursor:pointer;appearance:none;padding-right:20px">
+                <option value="all">All</option>
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+                <option value="archived">Archived</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="responsive-table">
+        <table style="width:100%;border-collapse:collapse;font-size:0.8rem">
+            <thead>
+                <tr style="border-bottom:1px solid var(--stone)">
+                    <th style="text-align:left;padding:10px 12px;color:var(--slate);font-weight:600">ID</th>
+                    <th style="text-align:left;padding:10px 12px;color:var(--slate);font-weight:600">Member</th>
+                    <th style="text-align:left;padding:10px 12px;color:var(--slate);font-weight:600">Contact</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">Reliability</th>
+                    <th style="text-align:right;padding:10px 12px;color:var(--slate);font-weight:600">Paid</th>
+                    <th style="text-align:right;padding:10px 12px;color:var(--slate);font-weight:600">Goal</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">Status</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var m in FilteredMembers)
+                {
+                    var isSuspended = _suspendedIds.Contains(m.Id);
+                    var reliabilityColor = m.ReliabilityScore >= 80 ? "var(--success-text)" : m.ReliabilityScore >= 50 ? "var(--warning-text)" : "var(--error-text)";
+                    <tr style="border-bottom:1px solid var(--stone)">
+                        <td style="padding:10px 12px;font-size:0.65rem;font-family:monospace;font-weight:600;color:var(--slate)">@FormatId(m.Id, "M")</td>
+                        <td style="padding:10px 12px">
+                            <div style="display:flex;align-items:center;gap:8px">
+                                <div style="width:32px;height:32px;border-radius:16px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:700;color:var(--teal-current)">@m.FullName[..1]</div>
+                                <div>
+                                    <div style="font-weight:600;font-size:0.82rem;color:var(--ink)">@m.FullName</div>
+                                    <div style="font-size:0.62rem;color:var(--slate)">Joined @m.CreatedAt.ToString("MMM yyyy")</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td style="padding:10px 12px">
+                            <div style="font-size:0.72rem;color:var(--char)">@m.Email</div>
+                            <div style="font-size:0.65rem;color:var(--slate)">@m.Phone</div>
+                        </td>
+                        <td style="padding:10px 12px;text-align:center">
+                            <span style="font-weight:600;color:@reliabilityColor">@m.ReliabilityScore%</span>
+                        </td>
+                        <td style="padding:10px 12px;text-align:right;font-weight:600;color:var(--ink)">@m.TotalPaid.ToString("N0")</td>
+                        <td style="padding:10px 12px;text-align:right;font-weight:600;color:var(--ink)">@m.SavingsGoal.ToString("N0")</td>
+                        <td style="padding:10px 12px;text-align:center">
+                            <span style="display:inline-flex;align-items:center;gap:4px;color:@(isSuspended ? "var(--error-text)" : m.IsVerified ? "var(--success-text)" : "var(--warning-text)");font-size:0.62rem;font-weight:600">
+                                <span style="width:6px;height:6px;border-radius:3px;background:currentColor;display:inline-block"></span>
+                                @(isSuspended ? "Suspended" : m.IsVerified ? "Active" : "Pending")
+                            </span>
+                        </td>
+                        <td style="padding:10px 12px;text-align:center">
+                            <div style="display:flex;align-items:center;justify-content:center;gap:4px">
+                                <button @onclick="@(() => OpenView(m))" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--teal-current)" title="View">
+                                    <span class="material-icons-outlined" style="font-size:18px;vertical-align:middle">visibility</span>
+                                </button>
+                                <button @onclick="@(() => ConfirmArchive(m.Id, m.FullName))" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--slate)" title="Archive">
+                                    <span class="material-icons-outlined" style="font-size:18px;vertical-align:middle">archive</span>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (!FilteredMembers.Any())
+                {
+                    <tr>
+                        <td colspan="7" style="text-align:center;padding:32px;color:var(--slate);font-size:0.8rem">No members match your filters</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (_viewMember != null)
+{
+    var m = _viewMember;
+    var isSuspended = _suspendedIds.Contains(m.Id);
+    var memberCycles = Data.Cycles.Where(c => Data.Contributions.Any(ct => ct.CycleId == c.Id && ct.MemberId == m.Id)).ToList();
+    <div style="position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.4)" @onclick="@(() => _viewMember = null)">
+        <div class="view-modal" style="background:white;border-radius:20px;max-width:760px;width:100%;max-height:85vh;overflow-y:auto;padding:28px;position:relative" @onclick:stopPropagation>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+                <div style="display:flex;align-items:center;gap:10px">
+                    <div style="width:40px;height:40px;border-radius:20px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;font-size:0.9rem;font-weight:800;color:var(--teal-current)">@m.FullName[..1]</div>
+                    <div>
+                        <p style="margin:0;font-weight:700;font-size:1rem;color:var(--ink)">@m.FullName</p>
+                        <p style="margin:1px 0 0;font-size:0.68rem;color:var(--slate)">@m.Email</p>
+                    </div>
+                </div>
+                <button @onclick="@(() => _viewMember = null)" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--slate)">
+                    <span class="material-icons-outlined" style="font-size:24px">close</span>
+                </button>
+            </div>
+
+            <div class="modal-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                <div class="card-white" style="margin:0">
+                    <p style="margin:0 0 10px;font-weight:700;font-size:0.8rem;color:var(--ink)">Profile Info</p>
+                    <div style="display:flex;flex-direction:column;gap:4px;font-size:0.72rem">
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Occupation</span><span style="color:var(--ink);font-weight:500">@m.Occupation</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Income</span><span style="color:var(--ink);font-weight:500">@m.MonthlyIncome</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Address</span><span style="color:var(--ink);font-weight:500">@m.Address</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Location</span><span style="color:var(--ink);font-weight:500">@m.Location</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">DOB</span><span style="color:var(--ink);font-weight:500">@m.DateOfBirth</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Email</span><span style="color:var(--ink);font-weight:500">@m.Email</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Phone</span><span style="color:var(--ink);font-weight:500">@m.Phone</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Created</span><span style="color:var(--ink);font-weight:500">@m.CreatedAt.ToString("MMM dd, yyyy")</span></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="card-white" style="margin:0 0 12px">
+                        <p style="margin:0 0 10px;font-weight:700;font-size:0.8rem;color:var(--ink)">Financials</p>
+                        <div style="display:flex;flex-direction:column;gap:4px;font-size:0.72rem">
+                            <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Total Paid</span><span style="color:var(--ink);font-weight:500">@m.TotalPaid.ToString("N0")</span></div>
+                            <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Pending</span><span style="color:var(--ink);font-weight:500">@m.TotalPending.ToString("N0")</span></div>
+                            <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Late</span><span style="font-weight:500;color:@(m.TotalLate > 0 ? "var(--error-text)" : "var(--ink)")">@m.TotalLate.ToString("N0")</span></div>
+                            <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Savings Goal</span><span style="color:var(--ink);font-weight:500">@m.SavingsGoal.ToString("N0")</span></div>
+                            <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Purpose</span><span style="color:var(--ink);font-weight:500">@m.Purpose</span></div>
+                            <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Facebook</span><span style="color:var(--ink);font-weight:500;word-break:break-all">@(!string.IsNullOrEmpty(m.FacebookUrl) ? m.FacebookUrl : "—")</span></div>
+                        </div>
+                    </div>
+                    <div class="card-white" style="margin:0">
+                        <p style="margin:0 0 10px;font-weight:700;font-size:0.8rem;color:var(--ink)">Emergency Contact</p>
+                        <div style="display:flex;flex-direction:column;gap:4px;font-size:0.72rem">
+                            <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Name</span><span style="color:var(--ink);font-weight:500">@(!string.IsNullOrEmpty(m.EmergencyContactName) ? m.EmergencyContactName : "—")</span></div>
+                            <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Phone</span><span style="color:var(--ink);font-weight:500">@(!string.IsNullOrEmpty(m.EmergencyContactPhone) ? m.EmergencyContactPhone : "—")</span></div>
+                            <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Relation</span><span style="color:var(--ink);font-weight:500">@(!string.IsNullOrEmpty(m.EmergencyContactRelation) ? m.EmergencyContactRelation : "—")</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px">
+                <div class="card-white" style="margin:0">
+                    <p style="margin:0 0 10px;font-weight:700;font-size:0.8rem;color:var(--ink)">Verification</p>
+                    <div style="display:flex;flex-direction:column;gap:4px;font-size:0.72rem">
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">Status</span><span style="font-weight:600;color:@(m.IsVerified ? "var(--success-text)" : "var(--warning-text)")">@(m.IsVerified ? "Verified" : "Unverified")</span></div>
+                        @if (!string.IsNullOrEmpty(m.IdType))
+                        {
+                            <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">ID Type</span><span style="color:var(--ink);font-weight:500">@m.IdType</span></div>
+                            <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:80px">ID Number</span><span style="color:var(--ink);font-weight:500">@m.IdNumber</span></div>
+                        }
+                    </div>
+                </div>
+                <div class="card-white" style="margin:0;display:flex;flex-direction:column;justify-content:space-between">
+                    <div>
+                        <p style="margin:0 0 10px;font-weight:700;font-size:0.8rem;color:var(--ink)">Actions</p>
+                        <p style="margin:0 0 4px;font-size:0.68rem;color:var(--slate)">Reliability Score: <strong style="color:@(m.ReliabilityScore >= 80 ? "var(--success-text)" : m.ReliabilityScore >= 50 ? "var(--warning-text)" : "var(--error-text)")">@m.ReliabilityScore%</strong></p>
+                    </div>
+                    <button @onclick="@(() => ConfirmToggleSuspend(m.Id, m.FullName, isSuspended))" style="padding:8px 18px;border-radius:10px;border:1.5px solid @(isSuspended ? "var(--success-text)" : "var(--error-text)");background:transparent;cursor:pointer;font-family:Poppins;font-size:0.75rem;font-weight:600;color:@(isSuspended ? "var(--success-text)" : "var(--error-text)");width:fit-content">
+                        @(isSuspended ? "Reactivate" : "Suspend")
+                    </button>
+                </div>
+            </div>
+
+            @if (memberCycles.Count > 0)
+            {
+                <div style="margin-top:16px">
+                    <div class="card-white" style="margin:0">
+                        <p style="margin:0 0 10px;font-weight:700;font-size:0.8rem;color:var(--ink)">Cycles</p>
+                        <div style="display:flex;flex-direction:column;gap:4px">
+                            @foreach (var c in memberCycles)
+                            {
+                                var memberContribs = Data.Contributions.Where(ct => ct.CycleId == c.Id && ct.MemberId == m.Id).ToList();
+                                var totalMemberPaid = memberContribs.Where(ct => ct.Status == "paid").Sum(ct => ct.Amount);
+                                var totalMemberPending = memberContribs.Where(ct => ct.Status == "pending" || ct.Status == "late").Sum(ct => ct.Amount);
+                                <div style="display:grid;grid-template-columns:1fr 100px 80px 70px;gap:12px;padding:6px 12px;background:var(--surface);border-radius:8px;font-size:0.7rem;align-items:center">
+                                    <span style="font-weight:600;color:var(--ink)">@c.Name</span>
+                                    <span style="color:var(--slate);text-align:right">@totalMemberPaid.ToString("N0")/@totalMemberPending.ToString("N0")</span>
+                                    <span style="color:var(--slate);text-align:right">@(c.CurrentRound)/@c.TotalRounds</span>
+                                    <span style="font-weight:600;text-align:right;color:@(c.Status == "active" ? "var(--success-text)" : "var(--slate)")">@c.Status</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    string _search = "";
+    string _filterVerified = "all";
+    string _filterReliability = "all";
+    string _filterStatus = "all";
+    HashSet<string> _suspendedIds = new();
+    HashSet<string> _archivedIds = new();
+    Member? _viewMember = null;
+
+    IEnumerable<Member> FilteredMembers =>
+        Data.Members.Where(m =>
+            (string.IsNullOrWhiteSpace(_search) ||
+                m.FullName.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                m.Email.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                m.Phone.Contains(_search, StringComparison.OrdinalIgnoreCase)) &&
+            (_filterVerified == "all" || (_filterVerified == "verified" && m.IsVerified) || (_filterVerified == "unverified" && !m.IsVerified)) &&
+            (_filterReliability == "all" ||
+                (_filterReliability == "high" && m.ReliabilityScore >= 80) ||
+                (_filterReliability == "moderate" && m.ReliabilityScore >= 50 && m.ReliabilityScore < 80) ||
+                (_filterReliability == "low" && m.ReliabilityScore < 50)) &&
+            (_filterStatus == "all" ||
+                (_filterStatus == "archived" && _archivedIds.Contains(m.Id)) ||
+                (_filterStatus == "suspended" && _suspendedIds.Contains(m.Id) && !_archivedIds.Contains(m.Id)) ||
+                (_filterStatus == "active" && !_suspendedIds.Contains(m.Id) && !_archivedIds.Contains(m.Id)))
+        );
+
+    string FormatId(string id, string prefix) => $"{prefix}{new string(id.SkipWhile(c => !char.IsDigit(c)).ToArray()).PadLeft(3, '0')}";
+
+    void OpenView(Member m)
+    {
+        _viewMember = m;
+    }
+
+    async Task ConfirmToggleSuspend(string id, string name, bool currentlySuspended)
+    {
+        var action = currentlySuspended ? "reactivate" : "suspend";
+        var confirmed = await JS.InvokeAsync<bool>("confirm", $"Are you sure you want to {action} member \"{name}\"?");
+        if (confirmed)
+            ToggleSuspend(id);
+    }
+
+    void ToggleSuspend(string id)
+    {
+        if (_suspendedIds.Contains(id))
+            _suspendedIds.Remove(id);
+        else
+            _suspendedIds.Add(id);
+    }
+
+    async Task ConfirmArchive(string id, string name)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", $"Are you sure you want to archive member \"{name}\"?");
+        if (confirmed)
+            ToggleArchive(id);
+    }
+
+    void ToggleArchive(string id)
+    {
+        if (_archivedIds.Contains(id))
+            _archivedIds.Remove(id);
+        else
+            _archivedIds.Add(id);
+    }
+}

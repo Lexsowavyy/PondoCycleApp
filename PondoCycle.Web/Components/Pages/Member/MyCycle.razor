@@ -1,0 +1,134 @@
+@page "/member/cycle"
+@layout MemberLayout
+@inject AuthService Auth
+
+@{
+    var memberId = !string.IsNullOrEmpty(Auth.CurrentMemberId) ? Auth.CurrentMemberId : "m1";
+    var member = Data.Members.FirstOrDefault(m => m.Id == memberId);
+    if (member == null) return;
+
+    var myContribs = Data.Contributions.Where(c => c.MemberId == memberId).ToList();
+    var myCycleIds = myContribs.Select(c => c.CycleId).Distinct().ToList();
+    var myCycles = Data.Cycles.Where(c => myCycleIds.Contains(c.Id)).OrderByDescending(c => c.Status == "active").ThenBy(c => c.Name).ToList();
+    var total = myCycles.Count;
+    var active = myCycles.Count(c => c.Status == "active");
+    var completed = myCycles.Count(c => c.Status == "completed");
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">PondoCycle - Member</p>
+        <h1 class="page-title">My Cycles</h1>
+    </div>
+</div>
+
+<div class="page-body">
+    @if (myCycles.Count == 0)
+    {
+        <div style="text-align:center;padding:60px 20px;color:var(--slate)">
+            <span class="material-icons-outlined" style="font-size:48px;margin-bottom:12px">loop</span>
+            <p style="font-size:1rem;font-weight:600;color:var(--ink)">No cycles yet</p>
+            <p style="font-size:0.8rem">Join a group to start your paluwagan cycle</p>
+            <button class="btn-coral" style="margin-top:16px" @onclick="@(() => Nav.NavigateTo("/member/browse"))">Browse Groups</button>
+        </div>
+        return;
+    }
+
+    <div class="grid-4" style="margin-bottom:4px">
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:30px">loop</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">My Cycles</p>
+            </div>
+            <p style="margin:0;font-size:1.4rem;font-weight:800;color:var(--ink);text-align:right">@total</p>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:30px">play_circle</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">Active</p>
+            </div>
+            <p style="margin:0;font-size:1.4rem;font-weight:800;color:var(--ink);text-align:right">@active</p>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:30px">check_circle</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">Completed</p>
+            </div>
+            <p style="margin:0;font-size:1.4rem;font-weight:800;color:var(--ink);text-align:right">@completed</p>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:16px 20px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:30px">payments</span>
+                <p style="margin:0;font-size:0.85rem;font-weight:600;color:var(--slate)">Total Paid</p>
+            </div>
+            <p style="margin:0;font-size:1.4rem;font-weight:800;color:var(--teal-deep);text-align:right">₱@myContribs.Where(c => c.Status == "paid").Sum(c => c.Amount).ToString("N0")</p>
+        </div>
+    </div>
+
+    <div class="grid-cycles">
+    @foreach (var cycle in myCycles)
+    {
+        var contribs = myContribs.Where(c => c.CycleId == cycle.Id).ToList();
+        var paidHere = contribs.Count(c => c.Status == "paid");
+        var pendingHere = contribs.Count(c => c.Status == "pending");
+        var lateHere = contribs.Count(c => c.Status == "late");
+        <div class="card-white" style="position:relative;cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/member/cycle/{cycle.Id}"))">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;padding-right:32px">
+                <div>
+                    <div style="display:flex;align-items:center;gap:6px">
+                        <span style="font-size:1.2rem">💵</span>
+                        <p style="margin:0;font-size:0.9rem;font-weight:700;color:var(--ink)">@cycle.Name</p>
+                    </div>
+                </div>
+                <span class="@(cycle.Status == "active" ? "status-paid" : cycle.Status == "completed" ? "status-pending" : "status-late")" style="font-size:0.65rem;white-space:nowrap">
+                    @cycle.Status
+                </span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+                <div style="display:flex;align-items:center;gap:8px">
+                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">people</span>
+                    <div>
+                        <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Members</p>
+                        <p style="margin:0;font-size:0.85rem;font-weight:700;color:var(--ink)">@cycle.MemberCount</p>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">payments</span>
+                    <div>
+                        <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Amount</p>
+                        <p style="margin:0;font-size:0.85rem;font-weight:700;color:var(--ink)">₱@cycle.ContributionAmount.ToString("N2")</p>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">repeat</span>
+                    <div>
+                        <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Round</p>
+                        <p style="margin:0;font-size:0.85rem;font-weight:700;color:var(--teal-current)">@cycle.CurrentRound / @cycle.TotalRounds</p>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">account_balance</span>
+                    <div>
+                        <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Total Fund</p>
+                        <p style="margin:0;font-size:0.85rem;font-weight:700;color:var(--ink)">₱@cycle.TotalFund.ToString("N2")</p>
+                    </div>
+                </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--stone)">
+                <p style="margin:0;font-size:0.65rem;color:var(--slate);font-weight:500">
+                    <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">check_circle</span> @paidHere paid · @pendingHere pending · @lateHere late
+                </p>
+                <p style="margin:0;font-size:0.65rem;color:var(--slate);font-weight:500">
+                    <span class="material-icons-outlined" style="font-size:14px;vertical-align:middle">calendar_today</span> @cycle.StartDate.ToString("MMM dd")
+                </p>
+            </div>
+        </div>
+    }
+    </div>
+
+</div>
+
+@code {
+    [Inject] protected MockDataService Data { get; set; } = default!;
+    [Inject] protected NavigationManager Nav { get; set; } = default!;
+}

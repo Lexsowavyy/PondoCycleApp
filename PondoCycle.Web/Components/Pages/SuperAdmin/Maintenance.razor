@@ -1,0 +1,274 @@
+@page "/superadmin/maintenance"
+@layout SuperAdminLayout
+@inject MockDataService Data
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">Super Admin</p>
+        <h1 class="page-title">System Maintenance</h1>
+    </div>
+</div>
+
+<div class="page-body">
+    <div style="max-width:640px;display:flex;flex-direction:column;gap:16px">
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Maintenance Mode</p>
+            <p style="margin:0 0 12px;font-size:0.72rem;color:var(--slate)">When enabled, only admins can access the platform. Users will see a maintenance message.</p>
+            <div style="display:flex;align-items:center;gap:12px">
+                <button @onclick="@(() => _maintenanceMode = true)" style="padding:10px 24px;border-radius:12px;border:1.5px solid @(_maintenanceMode ? "var(--error-text)" : "var(--stone)");background:@(_maintenanceMode ? "var(--error-bg)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.8rem;font-weight:600;color:@(_maintenanceMode ? "var(--error-text)" : "var(--slate)")">
+                    <span class="material-icons-outlined" style="font-size:16px;vertical-align:middle">lock</span> Enable
+                </button>
+                <button @onclick="@(() => _maintenanceMode = false)" style="padding:10px 24px;border-radius:12px;border:1.5px solid @(!_maintenanceMode ? "var(--success-text)" : "var(--stone)");background:@(!_maintenanceMode ? "var(--success-bg)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.8rem;font-weight:600;color:@(!_maintenanceMode ? "var(--success-text)" : "var(--slate)")">
+                    <span class="material-icons-outlined" style="font-size:16px;vertical-align:middle">lock_open</span> Disable
+                </button>
+            </div>
+            @if (_maintenanceMode)
+            {
+                <div style="margin-top:12px">
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Maintenance Message</label>
+                    <textarea @bind="@_maintenanceMessage" rows="2" style="width:100%;padding:12px;border:1.5px solid var(--stone);border-radius:12px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box;resize:none">@_maintenanceMessage</textarea>
+                </div>
+            }
+        </div>
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Cache Management</p>
+            <p style="margin:0 0 12px;font-size:0.72rem;color:var(--slate)">Clear cached data to force a fresh load of all system data.</p>
+            <button @onclick="@ClearCache" style="padding:10px 24px;border-radius:12px;border:1.5px solid var(--stone);background:var(--surface);cursor:pointer;font-family:Poppins;font-size:0.8rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px">
+                <span class="material-icons-outlined" style="font-size:18px">cached</span> Clear All Cache
+            </button>
+            @if (_cacheCleared)
+            {
+                <p style="margin:8px 0 0;font-size:0.7rem;color:var(--success-text);font-weight:600">✓ Cache cleared successfully</p>
+            }
+        </div>
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">System Health</p>
+            <div style="display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span style="font-size:0.75rem;color:var(--slate)">Database</span>
+                    <span style="display:flex;align-items:center;gap:4px;font-size:0.75rem;font-weight:600;color:var(--success-text)">
+                        <span style="width:8px;height:8px;border-radius:4px;background:var(--success-text);display:inline-block"></span> Connected
+                    </span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span style="font-size:0.75rem;color:var(--slate)">Server Uptime</span>
+                    <span style="font-size:0.75rem;font-weight:600;color:var(--ink)">@_uptime.ToString(@"dd")d @_uptime.ToString(@"hh")h @_uptime.ToString(@"mm")m</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span style="font-size:0.75rem;color:var(--slate)">Active Sessions</span>
+                    <span style="font-size:0.75rem;font-weight:600;color:var(--ink)">@_activeSessions</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span style="font-size:0.75rem;color:var(--slate)">Memory Usage</span>
+                    <span style="font-size:0.75rem;font-weight:600;color:var(--ink)">@_memoryUsage MB</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span style="font-size:0.75rem;color:var(--slate)">Last Health Check</span>
+                    <span style="font-size:0.75rem;font-weight:600;color:var(--ink)">@DateTime.Now.ToString("HH:mm:ss")</span>
+                </div>
+            </div>
+            <button @onclick="@RunHealthCheck" style="margin-top:12px;padding:8px 20px;border-radius:10px;border:1.5px solid var(--teal-current);background:var(--teal-mist);cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--teal-current);display:flex;align-items:center;gap:6px">
+                <span class="material-icons-outlined" style="font-size:16px">refresh</span> Run Health Check
+            </button>
+        </div>
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Scheduled Jobs</p>
+            <p style="margin:0 0 12px;font-size:0.72rem;color:var(--slate)">View and trigger pending background tasks.</p>
+            <div style="display:flex;flex-direction:column;gap:10px">
+                @foreach (var job in _scheduledJobs)
+                {
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--stone)">
+                        <div>
+                            <div style="font-size:0.75rem;font-weight:600;color:var(--ink)">@job.Name</div>
+                            <div style="font-size:0.65rem;color:var(--slate)">@job.Description</div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px">
+                            <span style="font-size:0.65rem;font-weight:600;color:@(job.Status == "Running" ? "var(--teal-current)" : job.Status == "Pending" ? "var(--warning-text)" : "var(--success-text)")">@job.Status</span>
+                            <button @onclick="@(() => RunJob(job.Name))" disabled="@(job.Status == "Running")" style="padding:6px 14px;border-radius:8px;border:1.5px solid var(--teal-current);background:var(--teal-mist);cursor:pointer;font-family:Poppins;font-size:0.7rem;font-weight:600;color:var(--teal-current);opacity:@(job.Status == "Running" ? "0.5" : "1")">
+                                Run Now
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+            @if (!string.IsNullOrEmpty(_jobMessage))
+            {
+                <p style="margin:8px 0 0;font-size:0.7rem;color:var(--success-text);font-weight:600">@_jobMessage</p>
+            }
+        </div>
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Feature Toggles</p>
+            <p style="margin:0 0 12px;font-size:0.72rem;color:var(--slate)">Enable or disable platform features.</p>
+            <div style="display:flex;flex-direction:column;gap:10px">
+                @foreach (var toggle in _featureToggles)
+                {
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--stone)">
+                        <div>
+                            <div style="font-size:0.75rem;font-weight:600;color:var(--ink)">@toggle.Name</div>
+                            <div style="font-size:0.65rem;color:var(--slate)">@toggle.Description</div>
+                        </div>
+                        <label style="position:relative;display:inline-block;width:40px;height:22px;cursor:pointer">
+                            <input type="checkbox" checked="@toggle.Enabled" @onchange="@((ChangeEventArgs e) => ToggleFeature(toggle.Name, (bool)(e.Value ?? false)))" style="opacity:0;width:0;height:0">
+                            <span style="position:absolute;inset:0;background-color:@(toggle.Enabled ? "var(--teal-current)" : "var(--stone)");border-radius:11px;transition:.3s">
+                                <span style="position:absolute;left:@(toggle.Enabled ? "20px" : "3px");top:3px;width:16px;height:16px;border-radius:8px;background:white;transition:.3s"></span>
+                            </span>
+                        </label>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Data Integrity Checks</p>
+            <p style="margin:0 0 12px;font-size:0.72rem;color:var(--slate)">Run diagnostics to find and fix data inconsistencies.</p>
+            <div style="display:flex;flex-direction:column;gap:8px">
+                <button @onclick="@CheckOrphanedPayouts" style="padding:10px 24px;border-radius:12px;border:1.5px solid var(--stone);background:var(--surface);cursor:pointer;font-family:Poppins;font-size:0.8rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px;text-align:left">
+                    <span class="material-icons-outlined" style="font-size:18px">link_off</span> Check Orphaned Payouts
+                </button>
+                <button @onclick="@RecalculateScores" style="padding:10px 24px;border-radius:12px;border:1.5px solid var(--stone);background:var(--surface);cursor:pointer;font-family:Poppins;font-size:0.8rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px;text-align:left">
+                    <span class="material-icons-outlined" style="font-size:18px">replay</span> Recalculate Reliability Scores
+                </button>
+                <button @onclick="@SyncMemberCounts" style="padding:10px 24px;border-radius:12px;border:1.5px solid var(--stone);background:var(--surface);cursor:pointer;font-family:Poppins;font-size:0.8rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px;text-align:left">
+                    <span class="material-icons-outlined" style="font-size:18px">sync</span> Sync Member Counts
+                </button>
+            </div>
+            @if (!string.IsNullOrEmpty(_integrityMessage))
+            {
+                <p style="margin:8px 0 0;font-size:0.7rem;color:var(--teal-current);font-weight:600">@_integrityMessage</p>
+            }
+        </div>
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Database Administration</p>
+            <div style="display:flex;flex-direction:column;gap:8px">
+                <button @onclick="@OptimizeDatabase" style="padding:10px 24px;border-radius:12px;border:1.5px solid var(--stone);background:var(--surface);cursor:pointer;font-family:Poppins;font-size:0.8rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px">
+                    <span class="material-icons-outlined" style="font-size:18px">storage</span> Optimize Database
+                </button>
+                <button @onclick="@ReindexTables" style="padding:10px 24px;border-radius:12px;border:1.5px solid var(--stone);background:var(--surface);cursor:pointer;font-family:Poppins;font-size:0.8rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px">
+                    <span class="material-icons-outlined" style="font-size:18px">table_restore</span> Reindex Tables
+                </button>
+            </div>
+            @if (!string.IsNullOrEmpty(_dbMessage))
+            {
+                <p style="margin:8px 0 0;font-size:0.7rem;color:var(--teal-current);font-weight:600">@_dbMessage</p>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    bool _maintenanceMode;
+    string _maintenanceMessage = "PondoCycle is currently under maintenance. Please check back later.";
+    bool _cacheCleared;
+    TimeSpan _uptime = TimeSpan.FromDays(14) + TimeSpan.FromHours(6) + TimeSpan.FromMinutes(32);
+    int _activeSessions = 3;
+    int _memoryUsage = 247;
+    string _dbMessage = "";
+    string _jobMessage = "";
+    string _integrityMessage = "";
+
+    record ScheduledJob(string Name, string Description, string Status);
+    record FeatureToggle(string Name, string Description, bool Enabled);
+
+    List<ScheduledJob> _scheduledJobs = new()
+    {
+        new("Payout Confirmations", "Confirm pending payouts with received confirmation", "Pending"),
+        new("Reminder Batch", "Send SMS/email reminders for upcoming dues", "Pending"),
+        new("Auto Backup", "Create automatic database backup snapshot", "Scheduled"),
+        new("Score Recalculation", "Recalculate all member reliability scores", "Idle"),
+    };
+
+    List<FeatureToggle> _featureToggles = new()
+    {
+        new("MRI Scheduling", "Allow handlers to use MRI auto-assign for payouts", true),
+        new("Literacy Nudges", "Send behavioral nudges linking to literacy modules", true),
+        new("Public Groups", "Allow handlers to promote cycles on the marketplace", true),
+        new("Auto Backup", "Schedule automatic daily database backups", true),
+    };
+
+    void ClearCache()
+    {
+        _cacheCleared = true;
+    }
+
+    void RunHealthCheck()
+    {
+        _activeSessions = Random.Shared.Next(2, 8);
+        _memoryUsage = Random.Shared.Next(180, 350);
+    }
+
+    void RunJob(string name)
+    {
+        var job = _scheduledJobs.First(j => j.Name == name);
+        _scheduledJobs.Remove(job);
+        _scheduledJobs.Add(job with { Status = "Running" });
+        _scheduledJobs = _scheduledJobs.OrderBy(j => j.Status == "Running" ? 0 : 1).ToList();
+        _jobMessage = $"✓ \"{name}\" triggered and running in background";
+    }
+
+    void ToggleFeature(string name, bool enabled)
+    {
+        var toggle = _featureToggles.First(t => t.Name == name);
+        _featureToggles.Remove(toggle);
+        _featureToggles.Add(toggle with { Enabled = enabled });
+        _featureToggles = _featureToggles.OrderBy(t => t.Name).ToList();
+    }
+
+    void CheckOrphanedPayouts()
+    {
+        var orphans = Data.PayoutOrders.Count(p => !Data.Cycles.Any(c => c.Id == p.CycleId));
+        if (orphans > 0)
+            _integrityMessage = $"⚠ Found {orphans} orphaned payout(s) with no matching cycle — cleanup recommended";
+        else
+            _integrityMessage = "✓ No orphaned payouts detected — all clean";
+    }
+
+    void RecalculateScores()
+    {
+        foreach (var m in Data.Members)
+        {
+            var paid = Data.Contributions.Count(c => c.MemberId == m.Id && c.Status == "paid");
+            var total = Data.Contributions.Count(c => c.MemberId == m.Id);
+            m.ReliabilityScore = total > 0 ? (int)((double)paid / total * 100) : 100;
+        }
+        _integrityMessage = $"✓ Reliability scores recalculated for {Data.Members.Count} members";
+    }
+
+    void SyncMemberCounts()
+    {
+        foreach (var c in Data.Cycles)
+        {
+            var memberIds = Data.Contributions
+                .Where(ct => ct.CycleId == c.Id)
+                .Select(ct => ct.MemberId)
+                .Distinct()
+                .Count();
+            c.MemberCount = Math.Max(c.MemberCount, memberIds);
+        }
+        foreach (var h in Data.Handlers)
+        {
+            var cycleIds = Data.Cycles.Where(c => c.HandlerId == h.Id).Select(c => c.Id).ToHashSet();
+            var handlerMemberIds = Data.Contributions
+                .Where(ct => cycleIds.Contains(ct.CycleId))
+                .Select(ct => ct.MemberId)
+                .Distinct()
+                .Count();
+            h.TotalMembers = Math.Max(h.TotalMembers, handlerMemberIds);
+        }
+        _integrityMessage = "✓ Member counts synced for all handlers and cycles";
+    }
+
+    void OptimizeDatabase()
+    {
+        _dbMessage = "✓ Database optimization completed — 15% size reduction";
+    }
+
+    void ReindexTables()
+    {
+        _dbMessage = "✓ All indexes rebuilt successfully — duration: 32s";
+    }
+}

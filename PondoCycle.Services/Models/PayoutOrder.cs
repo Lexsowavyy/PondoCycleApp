@@ -10,7 +10,9 @@ public class PayoutOrder
     public int Round { get; set; }
     public int OrderIndex { get; set; }
     public string Status { get; set; } = "pending"; // pending | paid | skipped
-    public string AssignmentMethod { get; set; } = "manual"; // random | manual | consensus
+    public string AssignmentMethod { get; set; } = "manual"; // spin the wheel | manual | MRI assign
+    public string PaymentMethod { get; set; } = ""; // Cash | GCash | Maya
     public DateTime? AssignedAt { get; set; }
     public DateTime? PaidAt { get; set; }
+    public DateTime? ReceivedAt { get; set; }
 }

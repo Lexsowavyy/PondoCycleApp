@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @inject NavigationManager Nav
 @inject NotificationService NS
+@inject MockDataService Data
 @implements IDisposable
 
 <div class="pc-layout">
@@ -59,21 +60,33 @@
                 </button>
             </div>
             <div class="panel-body" style="display:flex;flex-direction:column;gap:8px">
-                @foreach (var n in Notifications)
-                {
-                    <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:14px;background:@(n.IsRead ? "transparent" : "var(--linen)");border:1px solid var(--stone)">
-                        <div style="width:36px;height:36px;border-radius:10px;background:var(--slate);display:flex;align-items:center;justify-content:center;flex-shrink:0">
-                            <span class="material-icons-outlined" style="font-size:16px;color:white">smartphone</span>
-                        </div>
-                        <div style="flex:1;min-width:0">
-                            <p style="margin:0;font-size:0.8rem;font-weight:700;color:var(--ink)">@n.MemberName paid via @n.Method</p>
-                            <p style="margin:2px 0 0;font-size:0.68rem;color:var(--slate)">@n.GroupName · ₱@n.Amount:N2</p>
-                            <div style="margin-top:4px;display:flex;align-items:center;gap:6px">
-                                <span style="font-size:0.62rem;color:#B4B2A9">@n.Time</span>
-                                @if (!n.IsRead) { <span style="width:6px;height:6px;border-radius:3px;background:var(--char);display:inline-block"></span> }
+                @{
+                    var allHandlerNotifs = Data.NotificationEvents.Where(n => n.Target == "handler").OrderByDescending(n => n.Id).ToList();
+                    var mergedNotifs = new List<(string Icon, string Color, string Title, string Description, string Time, bool IsRead)>();
+                    foreach (var n in allHandlerNotifs)
+                    {
+                        mergedNotifs.Add((n.Icon, n.Color, n.Title, n.Description, n.Time, n.IsRead));
+                    }
+                    foreach (var n in Notifications)
+                    {
+                        mergedNotifs.Add((n.Icon, n.Color, n.Title, n.Description, n.Time, n.IsRead));
+                    }
+                    foreach (var n in mergedNotifs.Take(20))
+                    {
+                        <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--stone)">
+                            <div style="width:36px;height:36px;border-radius:10px;background:@n.Color;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                                <span class="material-icons-outlined" style="font-size:16px;color:white">@n.Icon</span>
+                            </div>
+                            <div style="flex:1;min-width:0">
+                                <p style="margin:0;font-size:0.8rem;font-weight:700;color:var(--ink)">@n.Title</p>
+                                <p style="margin:2px 0 0;font-size:0.68rem;color:var(--slate)">@n.Description</p>
+                                <div style="margin-top:4px;display:flex;align-items:center;gap:6px">
+                                    <span style="font-size:0.62rem;color:#B4B2A9">@n.Time</span>
+                                    @if (!n.IsRead) { <span style="width:6px;height:6px;border-radius:3px;background:var(--char);display:inline-block"></span> }
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    }
                 }
             </div>
             <div class="panel-footer" style="display:flex;flex-direction:column;gap:2px">
@@ -95,6 +108,7 @@
         ("/handler", "Dashboard", "dashboard"),
         ("/handler/cycles", "Cycles", "sync"),
         ("/handler/contributions", "Payments", "payments"),
+        ("/handler/payouts", "Payouts", "monetization_on"),
         ("/handler/members", "Members", "group"),
         ("/handler/schedule", "Schedule", "calendar_month"),
         ("/handler/profile", "Account", "person"),
@@ -102,14 +116,17 @@
 
     bool _sidebarOpen;
     bool ShowNotifications = false;
-    int UnreadCount => Notifications.Count(n => !n.IsRead);
+    int UnreadCount => Notifications.Count(n => !n.IsRead) + Data.NotificationEvents.Count(n => n.Target == "handler" && !n.IsRead);
 
     List<NotifItem> Notifications = new()
     {
-        new() { MemberName = "Maria Santos", Method = "GCash", GroupName = "Barangay Paluwagan", Amount = 2500, Time = "2 min ago", IsRead = false },
-        new() { MemberName = "Juan Dela Cruz", Method = "Maya", GroupName = "Savings Circle", Amount = 1800, Time = "15 min ago", IsRead = false },
-        new() { MemberName = "Ana Gonzales", Method = "GCash", GroupName = "Pangkabuhayan", Amount = 3000, Time = "1 hr ago", IsRead = true },
-        new() { MemberName = "Pedro Reyes", Method = "Maya", GroupName = "Barangay Paluwagan", Amount = 2500, Time = "3 hrs ago", IsRead = true },
+        new() { Icon = "payments", Color = "var(--teal-deep)", Title = "Maria Santos paid via GCash", Description = "Barangay Paluwagan · 2,500.00", Time = "2 min ago", IsRead = false },
+        new() { Icon = "person_add", Color = "var(--teal-current)", Title = "Juan Dela Cruz wants to join", Description = "Savings Circle · Employed · 18K income", Time = "8 min ago", IsRead = false },
+        new() { Icon = "warning", Color = "var(--coral-ember)", Title = "Pedro Reyes missed a payment", Description = "Barangay Paluwagan · 2,500 due · 3 days overdue", Time = "1 hr ago", IsRead = false },
+        new() { Icon = "monetization_on", Color = "var(--teal-root)", Title = "Payout scheduled for Ana Gonzales", Description = "Pangkabuhayan · 3,000.00 · MRI #12", Time = "2 hrs ago", IsRead = true },
+        new() { Icon = "check_circle", Color = "var(--teal-deep)", Title = "Payment confirmed for Maria Santos", Description = "GCash · 2,500.00 · Ref #PN-2401", Time = "3 hrs ago", IsRead = true },
+        new() { Icon = "campaign", Color = "var(--coral-ember)", Title = "Barangay Paluwagan starts tomorrow", Description = "5 members · 12,500 total pot", Time = "5 hrs ago", IsRead = true },
+        new() { Icon = "exit_to_app", Color = "var(--slate)", Title = "Ana Gonzales requested to withdraw", Description = "Pangkabuhayan · Reason: Personal", Time = "1 day ago", IsRead = true },
     };
 
     bool IsActive(string path)
@@ -130,10 +147,10 @@
 
     class NotifItem
     {
-        public string MemberName { get; set; } = "";
-        public string Method { get; set; } = "";
-        public string GroupName { get; set; } = "";
-        public decimal Amount { get; set; }
+        public string Icon { get; set; } = "";
+        public string Color { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
         public string Time { get; set; } = "";
         public bool IsRead { get; set; }
     }

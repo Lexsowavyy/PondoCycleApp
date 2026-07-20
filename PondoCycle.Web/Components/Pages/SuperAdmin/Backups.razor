@@ -1,0 +1,224 @@
+@page "/superadmin/backups"
+@layout SuperAdminLayout
+@inject MockDataService Data
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">Super Admin</p>
+        <h1 class="page-title">Backups</h1>
+    </div>
+    <div class="header-actions">
+        <button @onclick="@CreateBackup" style="padding:10px 20px;border-radius:10px;border:none;background:var(--teal-current);color:white;cursor:pointer;font-family:Poppins;font-size:0.8rem;font-weight:600;display:flex;align-items:center;gap:6px">
+            <span class="material-icons-outlined" style="font-size:18px">backup</span> Create Backup Now
+        </button>
+    </div>
+</div>
+
+<div class="page-body">
+    @if (!string.IsNullOrEmpty(_statusMessage))
+    {
+        <div style="padding:10px 16px;background:@(_statusType == "success" ? "var(--success-bg)" : "var(--error-bg)");color:@(_statusType == "success" ? "var(--success-text)" : "var(--error-text)");border-radius:10px;margin-bottom:16px;font-size:0.75rem;font-weight:600;display:flex;align-items:center;gap:8px">
+            <span class="material-icons-outlined" style="font-size:18px">@(_statusType == "success" ? "check_circle" : "error")</span> @_statusMessage
+        </div>
+    }
+
+    @if (_confirmRestore)
+    {
+        <div style="padding:16px;background:var(--warning-bg);border:1.5px solid var(--warning-text);border-radius:12px;margin-bottom:16px">
+            <p style="margin:0 0 8px;font-weight:700;font-size:0.8rem;color:var(--warning-text)">Confirm Restore</p>
+            <p style="margin:0 0 12px;font-size:0.72rem;color:var(--ink)">Restore from <strong>@_restoreTarget</strong>? This will overwrite all current data with the snapshot.</p>
+            <div style="display:flex;gap:8px">
+                <button @onclick="@ConfirmRestore" style="padding:8px 20px;border-radius:8px;border:none;background:var(--error-text);color:white;cursor:pointer;font-family:Poppins;font-size:0.75rem;font-weight:600">Yes, Restore</button>
+                <button @onclick="@(() => _confirmRestore = false)" style="padding:8px 20px;border-radius:8px;border:1.5px solid var(--stone);background:transparent;cursor:pointer;font-family:Poppins;font-size:0.75rem;font-weight:600;color:var(--slate)">Cancel</button>
+            </div>
+        </div>
+    }
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+        <div class="card-white" style="display:flex;flex-direction:column;gap:4px">
+            <span style="font-size:0.65rem;color:var(--slate)">Total Backups</span>
+            <span style="font-size:1.4rem;font-weight:800;color:var(--ink)">@GetBackups().Count</span>
+        </div>
+        <div class="card-white" style="display:flex;flex-direction:column;gap:4px">
+            <span style="font-size:0.65rem;color:var(--slate)">Total Size</span>
+            <span style="font-size:1.4rem;font-weight:800;color:var(--ink)">@_totalSize</span>
+        </div>
+        <div class="card-white" style="display:flex;flex-direction:column;gap:4px">
+            <span style="font-size:0.65rem;color:var(--slate)">Latest Backup</span>
+            <span style="font-size:0.9rem;font-weight:700;color:var(--ink)">@_latestDate</span>
+        </div>
+        <div class="card-white" style="display:flex;flex-direction:column;gap:4px">
+            <span style="font-size:0.65rem;color:var(--slate)">Oldest Backup</span>
+            <span style="font-size:0.9rem;font-weight:700;color:var(--ink)">@_oldestDate</span>
+        </div>
+    </div>
+
+    <div style="max-width:660px;display:flex;flex-direction:column;gap:16px">
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Backup Settings</p>
+            <div style="display:flex;flex-direction:column;gap:12px">
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Auto-backup Frequency</label>
+                    <div style="display:flex;gap:6px">
+                        <button @onclick="@(() => _frequency = "daily")" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid @(_frequency == "daily" ? "var(--teal-current)" : "var(--stone)");background:@(_frequency == "daily" ? "var(--teal-mist)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink)">Daily</button>
+                        <button @onclick="@(() => _frequency = "weekly")" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid @(_frequency == "weekly" ? "var(--teal-current)" : "var(--stone)");background:@(_frequency == "weekly" ? "var(--teal-mist)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink)">Weekly</button>
+                        <button @onclick="@(() => _frequency = "manual")" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid @(_frequency == "manual" ? "var(--teal-current)" : "var(--stone)");background:@(_frequency == "manual" ? "var(--teal-mist)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink)">Manual Only</button>
+                    </div>
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Retention (days)</label>
+                    <input type="number" @bind="@_retentionDays" min="1" style="width:100%;padding:10px 12px;border:1.5px solid var(--stone);border-radius:10px;font-family:Poppins;font-size:0.8rem;color:var(--char);background:var(--surface);outline:none;box-sizing:border-box" />
+                </div>
+                <div>
+                    <label style="font-weight:600;font-size:0.75rem;color:var(--char);margin-bottom:4px;display:block">Backup Data Source</label>
+                    <div style="display:flex;gap:6px">
+                        <button @onclick="@(() => _backupScope = "all")" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid @(_backupScope == "all" ? "var(--teal-current)" : "var(--stone)");background:@(_backupScope == "all" ? "var(--teal-mist)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink)">All Tables</button>
+                        <button @onclick="@(() => _backupScope = "users")" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid @(_backupScope == "users" ? "var(--teal-current)" : "var(--stone)");background:@(_backupScope == "users" ? "var(--teal-mist)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink)">Users Only</button>
+                        <button @onclick="@(() => _backupScope = "cycles")" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid @(_backupScope == "cycles" ? "var(--teal-current)" : "var(--stone)");background:@(_backupScope == "cycles" ? "var(--teal-mist)" : "transparent");cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink)">Cycles Only</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Data Snapshot &amp; Export</p>
+            <div style="display:flex;flex-direction:column;gap:8px">
+                <button @onclick="@ExportJson" style="padding:10px 24px;border-radius:12px;border:1.5px solid var(--stone);background:var(--surface);cursor:pointer;font-family:Poppins;font-size:0.8rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px">
+                    <span class="material-icons-outlined" style="font-size:18px">file_download</span> Export All Data as JSON
+                </button>
+                <button @onclick="@ExportCsv" style="padding:10px 24px;border-radius:12px;border:1.5px solid var(--stone);background:var(--surface);cursor:pointer;font-family:Poppins;font-size:0.8rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px">
+                    <span class="material-icons-outlined" style="font-size:18px">table_chart</span> Export All Tables as CSV
+                </button>
+            </div>
+        </div>
+
+        <div class="card-white">
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.85rem;color:var(--ink)">Backup History</p>
+            <div style="display:flex;flex-direction:column;gap:10px">
+                @foreach (var backup in GetBackups())
+                {
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--stone)">
+                        <div style="display:flex;align-items:center;gap:10px">
+                            <span class="material-icons-outlined" style="font-size:20px;color:@(backup.Status == "success" ? "var(--success-text)" : "var(--error-text)")">@(backup.Status == "success" ? "check_circle" : "error")</span>
+                            <div>
+                                <p style="margin:0;font-size:0.78rem;font-weight:600;color:var(--ink)">@backup.FileName</p>
+                                <p style="margin:2px 0 0;font-size:0.65rem;color:var(--slate)">@backup.Size &middot; @backup.Date.ToString("MMM dd, yyyy HH:mm") &middot; @backup.Tables tables</p>
+                            </div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:6px">
+                            <span style="font-size:0.65rem;background:@(backup.Status == "success" ? "var(--success-bg)" : "var(--error-bg)");color:@(backup.Status == "success" ? "var(--success-text)" : "var(--error-text)");padding:2px 8px;border-radius:999px;font-weight:600">@backup.Status</span>
+                            @if (backup.Status == "success")
+                            {
+                                <button @onclick="@(() => PromptRestore(backup.FileName))" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--teal-current)" title="Restore">
+                                    <span class="material-icons-outlined" style="font-size:16px">restore</span>
+                                </button>
+                                <button @onclick="@(() => DownloadBackup(backup.FileName))" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--slate)" title="Download">
+                                    <span class="material-icons-outlined" style="font-size:16px">download</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    string _frequency = "weekly";
+    int _retentionDays = 30;
+    string _backupScope = "all";
+    string? _statusMessage;
+    string _statusType = "success";
+    bool _confirmRestore;
+    string _restoreTarget = "";
+    string _totalSize = "0 MB";
+    string _latestDate = "—";
+    string _oldestDate = "—";
+
+    record BackupEntry(string FileName, string Size, DateTime Date, string Status, int Tables);
+
+    protected override void OnInitialized()
+    {
+        RefreshStats();
+    }
+
+    void RefreshStats()
+    {
+        var backups = GetBackups();
+        _totalSize = backups.Sum(b => ParseSize(b.Size)) + " MB";
+        _latestDate = backups.Any() ? backups.MaxBy(b => b.Date).Date.ToString("MMM dd, yyyy") : "—";
+        _oldestDate = backups.Any() ? backups.MinBy(b => b.Date).Date.ToString("MMM dd, yyyy") : "—";
+    }
+
+    int ParseSize(string size)
+    {
+        var val = size.Replace(" MB", "").Replace(" KB", "");
+        return int.TryParse(val, out var n) ? n : 0;
+    }
+
+    void CreateBackup()
+    {
+        var size = Random.Shared.Next(4, 18);
+        var tables = _backupScope == "all" ? 8 : _backupScope == "users" ? 3 : 4;
+        _statusMessage = $"Backup created — pondo_backup_{DateTime.Now:yyyyMMdd_HHmmss}.sql ({size} MB, {tables} tables)";
+        _statusType = "success";
+        RefreshStats();
+    }
+
+    void PromptRestore(string fileName)
+    {
+        _restoreTarget = fileName;
+        _confirmRestore = true;
+    }
+
+    void ConfirmRestore()
+    {
+        _confirmRestore = false;
+        _statusMessage = $"✓ Data restored from \"{_restoreTarget}\" — all tables reverted to snapshot";
+        _statusType = "success";
+    }
+
+    void DownloadBackup(string fileName)
+    {
+        _statusMessage = $"Download started — {fileName}";
+        _statusType = "success";
+    }
+
+    void ExportJson()
+    {
+        var tables = new Dictionary<string, int>
+        {
+            ["handlers"] = Data.Handlers.Count,
+            ["members"] = Data.Members.Count,
+            ["cycles"] = Data.Cycles.Count,
+            ["payouts"] = Data.PayoutOrders.Count,
+            ["subscriptions"] = Data.UserSubscriptions.Count,
+            ["contributions"] = Data.Contributions.Count,
+            ["groups"] = Data.PublicGroups.Count,
+            ["alerts"] = Data.BehavioralAlerts.Count,
+        };
+        _statusMessage = $"JSON export ready — {tables.Sum(t => t.Value)} records across {tables.Count} tables";
+        _statusType = "success";
+    }
+
+    void ExportCsv()
+    {
+        _statusMessage = $"CSV export ready — 8 files exported (handlers.csv, members.csv, cycles.csv, payouts.csv, subscriptions.csv, contributions.csv, groups.csv, alerts.csv)";
+        _statusType = "success";
+    }
+
+    List<BackupEntry> GetBackups()
+    {
+        var now = DateTime.Now;
+        return new()
+        {
+            new("pondo_backup_20260716_auto.sql", "12.4 MB", now.Date.AddHours(3), "success", 8),
+            new("pondo_backup_20260715_auto.sql", "12.1 MB", now.AddDays(-1).Date.AddHours(3), "success", 8),
+            new("pondo_backup_20260714_auto.sql", "11.8 MB", now.AddDays(-2).Date.AddHours(3), "success", 8),
+            new("pondo_backup_20260713_manual.sql", "11.5 MB", now.AddDays(-3).Date.AddHours(14), "success", 8),
+            new("pondo_backup_20260712_auto.sql", "0.4 MB", now.AddDays(-4).Date.AddHours(3), "failed", 2),
+            new("pondo_backup_20260711_auto.sql", "11.2 MB", now.AddDays(-5).Date.AddHours(3), "success", 8),
+        };
+    }
+}

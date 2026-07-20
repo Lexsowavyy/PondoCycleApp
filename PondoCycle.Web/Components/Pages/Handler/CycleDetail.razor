@@ -21,9 +21,10 @@
     var cycleMembers = Data.Members.Where(m => cycleContribs.Any(c => c.MemberId == m.Id)).ToList();
     var nextDueDate = cycleContribs.Where(c => c.Status == "pending" || c.Status == "late").OrderBy(c => c.DueDate).FirstOrDefault()?.DueDate;
     var cycleMemberTotalPaid = cycleContribs.Where(c => c.Status == "paid").GroupBy(c => c.MemberId).ToDictionary(g => g.Key, g => g.Sum(c => c.Amount));
-    var totalIn = cycleContribs.Where(c => c.PaidAt.HasValue).Sum(c => c.Amount);
+    var totalIn = cycleContribs.Where(c => c.PaidAt.HasValue).Sum(c => c.Amount + (c.HasInterest ? c.InterestAmount : 0));
     var totalOut = paidPayouts.Count * totalFund;
     var balance = totalIn - totalOut;
+    var totalInterest = cycleContribs.Where(c => c.HasInterest).Sum(c => c.InterestAmount);
 }
 
 <div class="page-header">
@@ -58,7 +59,7 @@
                 <span class="material-icons-outlined" style="color:var(--teal-current);font-size:26px">payments</span>
                 <div>
                     <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Contribution</p>
-                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink)">@_cycle.ContributionAmount.ToString("N2")</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink)">@_cycle.ContributionAmount.ToString("N0")</p>
                 </div>
             </div>
         </div>
@@ -67,7 +68,7 @@
                 <span class="material-icons-outlined" style="color:var(--teal-current);font-size:26px">account_balance</span>
                 <div>
                     <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Total Fund</p>
-                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink)">@totalFund.ToString("N2")</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink)">@totalFund.ToString("N0")</p>
                 </div>
             </div>
         </div>
@@ -85,7 +86,7 @@
                 <span class="material-icons-outlined" style="color:var(--teal-deep);font-size:26px">receipt_long</span>
                 <div>
                     <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Total Amount</p>
-                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--teal-deep)">@totalIn.ToString("N2")</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--teal-deep)">@totalIn.ToString("N0")</p>
                 </div>
             </div>
         </div>
@@ -118,10 +119,23 @@
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:14px 18px">
             <div style="display:flex;align-items:center;gap:10px">
+                <span class="material-icons-outlined" style="color:var(--warning-text);font-size:24px">percent</span>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Interest Rate</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--warning-text)">2%</p>
+                    @if (totalInterest > 0)
+                    {
+                        <p style="margin:2px 0 0;font-size:0.55rem;color:var(--slate);font-weight:500">₱@totalInterest.ToString("N0") collected</p>
+                    }
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:14px 18px">
+            <div style="display:flex;align-items:center;gap:10px">
                 <span class="material-icons-outlined" style="color:var(--ink);font-size:24px">balance</span>
                 <div>
                     <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Balance</p>
-                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink)">@Math.Abs(balance).ToString("N2")</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink)">@Math.Abs(balance).ToString("N0")</p>
                 </div>
             </div>
         </div>
@@ -197,9 +211,12 @@
                             <p style="margin:0;font-weight:600;font-size:0.8rem;color:var(--ink)">@nextPayout.MemberName</p>
                             <p style="margin:2px 0 0;font-size:0.6rem;color:var(--slate)">Round @nextPayout.Round · @nextPayout.AssignmentMethod</p>
                         </div>
-                        <div style="text-align:right">
-                            <p style="margin:0;font-weight:700;font-size:0.95rem;color:var(--coral-ember)">@totalFund.ToString("N2")</p>
-                            <span class="status-paid" style="font-size:0.55rem">NEXT</span>
+                        <div style="display:flex;align-items:center;gap:8px">
+                            <button @onclick="@(() => SkipPayout(nextPayout.Id))" style="background:var(--warning-bg);border:1px solid var(--warning-text);border-radius:8px;padding:4px 10px;cursor:pointer;font-family:Poppins;font-size:0.6rem;font-weight:600;color:var(--warning-text)">Skip</button>
+                            <div style="text-align:right">
+                                <p style="margin:0;font-weight:700;font-size:0.95rem;color:var(--coral-ember)">@totalFund.ToString("N0")</p>
+                                <span class="status-paid" style="font-size:0.55rem">NEXT</span>
+                            </div>
                         </div>
                     </div>
                 }
@@ -230,7 +247,7 @@
                 @if (allMembersPaidThisRound)
                 {
                     <button class="btn-primary" @onclick="@ReleasePayout" style="width:100%;margin-top:14px;justify-content:center">
-                        Release Payout — @totalFund.ToString("N2")
+                        Release Payout — @totalFund.ToString("N0")
                     </button>
                 }
             </div>
@@ -265,7 +282,7 @@
                             @if (hasLate) { <span style="color:var(--error-text)">· Late</span> }
                         </p>
                     </div>
-                    <p style="margin:0;font-weight:700;font-size:0.8rem;color:var(--teal-deep)">@totalPaidHere.ToString("N2")</p>
+                    <p style="margin:0;font-weight:700;font-size:0.8rem;color:var(--teal-deep)">@totalPaidHere.ToString("N0")</p>
                 </div>
             }
             @if (cycleMembers.Count == 0)
@@ -301,7 +318,7 @@
                             </p>
                         </div>
                         <div style="text-align:right">
-                            <p style="margin:0;font-weight:700;font-size:0.8rem;color:var(--ink)">@c.Amount.ToString("N2")</p>
+                            <p style="margin:0;font-weight:700;font-size:0.8rem;color:var(--ink)">@c.Amount.ToString("N0")</p>
                             <span class="@(c.Status == "paid" ? "status-paid" : c.Status == "pending" ? "status-pending" : "status-late")" style="font-size:0.5rem">@c.Status</span>
                         </div>
                     </div>
@@ -412,7 +429,7 @@
                     }
                 </div>
 
-                <div style="max-height:400px;overflow-y:auto">
+                <div style="max-height:400px;overflow-y:auto;overflow-x:auto">
                     <table style="width:100%;border-collapse:collapse;font-size:0.8rem">
                         <thead>
                             <tr style="border-bottom:1px solid var(--stone)">
@@ -422,6 +439,7 @@
                                 <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Rounds</th>
                                 <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Balance</th>
                                 <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Payment Method</th>
+                                <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Reference</th>
                                 <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Status</th>
                                 <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Date</th>
                                 <th style="text-align:center;padding:8px 10px;color:var(--slate);font-weight:600">Actions</th>
@@ -436,11 +454,14 @@
                                     <td style="padding:8px 10px;text-align:center;font-family:monospace;font-size:0.7rem;color:var(--ink);font-weight:700">C@(idx++.ToString("D3"))</td>
                                     <td style="padding:8px 10px;text-align:center;font-weight:600">@e.Member</td>
                                     <td style="padding:8px 10px;text-align:center;font-weight:700;color:@(e.Type == "Payout" ? "var(--coral-ember)" : "var(--success-text)")">
-                                        @(e.Amount.ToString("N2"))
+                                        @(e.Amount.ToString("N0"))
                                     </td>
                                     <td style="padding:8px 10px;text-align:center;color:var(--slate)">@e.Round</td>
-                                    <td style="padding:8px 10px;text-align:center;font-weight:700;color:var(--teal-deep)">@Math.Abs(runBal).ToString("N2")</td>
+                                    <td style="padding:8px 10px;text-align:center;font-weight:700;color:var(--teal-deep)">@Math.Abs(runBal).ToString("N0")</td>
                                     <td style="padding:8px 10px;text-align:center;color:var(--slate);font-weight:500">@e.Details</td>
+                                    <td style="padding:8px 10px;text-align:center;font-family:monospace;font-size:0.65rem;color:var(--slate)">
+                                        @(e.Type == "Contribution" && e.Details != "Cash" ? "REF-" + (e.Details == "GCash" ? "GC" : "MY") + e.Id.GetHashCode().ToString("X4").PadLeft(6, '0') : "—")
+                                    </td>
                                     <td style="padding:8px 10px;text-align:center">
                                         <span class="@(e.Status == "paid" ? "status-paid" : e.Status == "released" ? "status-released" : e.Status == "pending" ? "status-pending" : "status-late")">@e.Status</span>
                                     </td>
@@ -642,6 +663,11 @@
     void ConfigureRandomPayout()
     {
         Data.SeedPayoutOrders(Id);
+    }
+
+    void SkipPayout(string payoutId)
+    {
+        Data.SkipPayout(payoutId);
     }
 
     void ReleasePayout()

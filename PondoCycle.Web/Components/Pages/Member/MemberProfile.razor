@@ -5,105 +5,139 @@
     var memberId = !string.IsNullOrEmpty(Auth.CurrentMemberId) ? Auth.CurrentMemberId : "m1";
     var member = Data.Members.FirstOrDefault(m => m.Id == memberId);
     if (member == null) return;
+    var initials = member.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => x[0]).Take(2).Select(x => x.ToString()).Aggregate((a, b) => a + b);
+    var myContribs = Data.Contributions.Where(c => c.MemberId == member.Id).ToList();
+    var myCycles = Data.Cycles.Where(c => myContribs.Any(x => x.CycleId == c.Id)).ToList();
+    var groupsCount = myCycles.Select(c => c.Id).Distinct().Count();
+    var myPayments = Data.CustomerPayments.Where(p => p.MemberId == member.Id).ToList();
+    var totalPayments = myPayments.Count;
+    var onTimePaid = myPayments.Count(p => p.Status == "paid" && (!p.HasLateInterest || p.InterestAmount == 0));
+    var onTimeRate = totalPayments > 0 ? onTimePaid * 100 / totalPayments : 100;
+    var isGold = member.ReliabilityScore >= 80;
+    var rankLabel = isGold ? "Gold Member" : member.ReliabilityScore >= 60 ? "Silver Member" : "Bronze Member";
+    var contributed = myPayments.Where(p => p.Status == "paid").Sum(p => p.Amount);
 }
 
-<div class="page-header">
-    <div>
-        <p class="breadcrumb">PondoCycle - Member</p>
-        <h1 class="page-title">Account</h1>
-    </div>
-    <div class="header-actions">
-        <button class="btn-primary" @onclick="@(() => { })">
-            <span class="material-icons-outlined" style="font-size:16px">edit</span>
-            Edit Profile
-        </button>
-    </div>
-</div>
+<div class="page-body" style="max-width:640px;margin:0 auto">
 
-<div class="page-body">
-    <div class="grid-profile">
-    <div class="card-white" style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:32px">
-        <div style="width:80px;height:80px;border-radius:20px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;font-size:2rem;color:var(--teal-deep);font-weight:700">
-            @member.FullName.Split(' ').Select(x => x[0]).Take(2).Select(x => x.ToString()).Aggregate((a,b) => a + b)
+    <div style="background:var(--surface);border-radius:16px;overflow:hidden;border:1px solid var(--teal-mist);margin-bottom:12px">
+        <div style="padding:20px 20px 12px;display:flex;align-items:center;gap:16px">
+            <div style="width:52px;height:52px;border-radius:14px;background:var(--teal-deep);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                <span style="font-weight:700;font-size:1.1rem;color:white">@initials</span>
+            </div>
+            <div style="flex:1">
+                <p style="margin:0;font-size:0.85rem;font-weight:800;color:var(--teal-root)">My Profile</p>
+                <p style="margin:0;font-size:0.78rem;font-weight:600;color:var(--ink)">@member.FullName</p>
+                <p style="margin:0;font-size:0.62rem;color:var(--slate)">@member.Email</p>
+            </div>
+            <span style="padding:4px 12px;background:var(--teal-mist);border-radius:999px;font-size:0.6rem;font-weight:600;color:var(--teal-deep);white-space:nowrap">@(member.IsVerified ? "✓ Verified" : "Verify →")</span>
         </div>
-        <p style="margin:4px 0 0;font-size:1.1rem;font-weight:700;color:var(--teal-root)">@member.FullName</p>
-        <p style="margin:0;font-size:0.75rem;color:var(--slate)">@member.Email</p>
-        <div style="padding:6px 16px;background:var(--teal-current);border-radius:999px;color:white;font-size:0.75rem;font-weight:700">Reliability Score: @member.ReliabilityScore%</div>
-    </div>
 
-    <div style="display:flex;flex-direction:column;gap:20px">
-    <div class="card-white">
-        <p style="margin:0 0 14px;font-weight:700;color:var(--teal-root);font-size:0.9rem">Account Details</p>
-        <div style="display:flex;flex-direction:column;gap:12px">
-            <div style="display:flex;justify-content:space-between;padding-bottom:8px">
-                <span style="font-size:0.8rem;color:var(--slate)">Phone</span>
-                <span style="font-size:0.8rem;color:var(--ink);font-weight:600">@member.Phone</span>
-            </div>
-            <div style="display:flex;justify-content:space-between;padding-bottom:8px">
-                <span style="font-size:0.8rem;color:var(--slate)">Total Paid</span>
-                <span style="font-size:0.8rem;color:var(--success-text);font-weight:700">₱@member.TotalPaid.ToString("N2")</span>
-            </div>
-            <div style="display:flex;justify-content:space-between;padding-bottom:8px">
-                <span style="font-size:0.8rem;color:var(--slate)">Total Pending</span>
-                <span style="font-size:0.8rem;color:var(--warning-text);font-weight:700">₱@member.TotalPending.ToString("N2")</span>
-            </div>
-            <div style="display:flex;justify-content:space-between">
-                <span style="font-size:0.8rem;color:var(--slate)">Member Since</span>
-                <span style="font-size:0.8rem;color:var(--ink);font-weight:600">@member.CreatedAt.ToString("MMMM yyyy")</span>
-            </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;padding:0 20px 16px">
+            <span style="padding:3px 10px;background:var(--linen);border-radius:999px;font-size:0.6rem;font-weight:600;color:var(--ink)">@(member.IsVerified ? "Verified" : "Not Verified")</span>
+            <span style="padding:3px 10px;background:var(--linen);border-radius:999px;font-size:0.6rem;font-weight:600;color:var(--teal-current)">@rankLabel</span>
+            <span style="padding:3px 10px;background:var(--linen);border-radius:999px;font-size:0.6rem;font-weight:600;color:var(--ink)">@groupsCount Group@(groupsCount != 1 ? "s" : "")</span>
         </div>
     </div>
 
-    <div class="card-white">
-        <p style="margin:0 0 12px;font-weight:700;color:var(--teal-root);font-size:0.9rem">Settings</p>
-        <div style="display:flex;flex-direction:column;gap:2px">
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;cursor:pointer" @onclick="@(() => { })">
-                <div class="flex items-center gap-8">
-                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">person</span>
-                    <span style="font-size:0.8rem;color:var(--char)">Edit Profile</span>
-                </div>
-                <span style="color:var(--slate)">→</span>
+    <div style="background:var(--surface);border-radius:16px;padding:16px 20px;border:1px solid var(--teal-mist);margin-bottom:12px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div style="background:var(--linen);border-radius:10px;padding:10px 12px">
+                <p style="margin:0;font-size:0.55rem;color:var(--slate)">Contributed</p>
+                <p style="margin:2px 0 0;font-size:1rem;font-weight:800;color:var(--teal-deep)">₱@contributed.ToString("N2")</p>
             </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;cursor:pointer" @onclick="@(() => { })">
-                <div class="flex items-center gap-8">
-                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">payments</span>
-                    <span style="font-size:0.8rem;color:var(--char)">Payment Methods</span>
-                </div>
-                <span style="color:var(--slate)">→</span>
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;cursor:pointer" @onclick="@(() => { })">
-                <div class="flex items-center gap-8">
-                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">notifications</span>
-                    <span style="font-size:0.8rem;color:var(--char)">Notification Preferences</span>
-                </div>
-                <span style="color:var(--slate)">→</span>
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;cursor:pointer" @onclick="@(() => { })">
-                <div class="flex items-center gap-8">
-                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">help</span>
-                    <span style="font-size:0.8rem;color:var(--char)">Help & Support</span>
-                </div>
-                <span style="color:var(--slate)">→</span>
+            <div style="background:var(--linen);border-radius:10px;padding:10px 12px">
+                <p style="margin:0;font-size:0.55rem;color:var(--slate)">Score</p>
+                <p style="margin:2px 0 0;font-size:1rem;font-weight:800;color:var(--coral-ember)">@member.ReliabilityScore</p>
             </div>
         </div>
-    </div>
+        <div style="margin-top:14px;display:flex;align-items:center;gap:12px">
+            <div style="flex:1">
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+                    <span style="font-size:0.6rem;font-weight:600;color:var(--slate)">Reliability Index</span>
+                    <span style="font-size:0.6rem;font-weight:700;color:var(--teal-deep)">@member.ReliabilityScore/100</span>
+                </div>
+                <div style="height:6px;background:var(--teal-mist);border-radius:999px;overflow:hidden">
+                    <div style="width:@member.ReliabilityScore%;height:100%;background:var(--teal-current);border-radius:999px"></div>
+                </div>
+            </div>
+            <span style="padding:3px 10px;background:var(--teal-mist);border-radius:999px;font-size:0.55rem;font-weight:600;color:var(--teal-deep);white-space:nowrap">@rankLabel</span>
+        </div>
+        <p style="margin:8px 0 0;font-size:0.6rem;color:var(--slate)">@onTimeRate% on-time · Joined @member.CreatedAt.ToString("MMMM yyyy")</p>
     </div>
 
-    <button class="btn-outline" @onclick="@Logout" style="width:fit-content;background:transparent;border:1px solid var(--error-text);color:var(--error-text);padding:12px 24px;border-radius:14px;font-family:Poppins;font-size:0.85rem;font-weight:600;cursor:pointer">
-        <span class="material-icons-outlined" style="font-size:16px;vertical-align:middle">logout</span>
-        Sign Out
-    </button>
+    <p style="margin:0 0 8px;font-size:0.65rem;font-weight:700;color:var(--teal-root)">MY ACCOUNT</p>
+    <div style="background:var(--surface);border-radius:16px;overflow:hidden;border:1px solid var(--teal-mist);margin-bottom:12px">
+        <a href="/member/payments" style="display:flex;align-items:center;gap:12px;padding:12px 16px;text-decoration:none;border-bottom:1px solid var(--teal-mist);color:inherit">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">receipt_long</span>
+            <div style="flex:1">
+                <p style="margin:0;font-size:0.72rem;font-weight:600;color:var(--ink)">Payment History</p>
+                <p style="margin:1px 0 0;font-size:0.6rem;color:var(--slate)">All contributions & payouts</p>
+            </div>
+            <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">chevron_right</span>
+        </a>
+        <a href="/member/cycle" style="display:flex;align-items:center;gap:12px;padding:12px 16px;text-decoration:none;border-bottom:1px solid var(--teal-mist);color:inherit">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">trending_up</span>
+            <div style="flex:1">
+                <p style="margin:0;font-size:0.72rem;font-weight:600;color:var(--ink)">Reliability Score</p>
+                <p style="margin:1px 0 0;font-size:0.6rem;color:var(--slate)">@member.ReliabilityScore/100 · @rankLabel</p>
+            </div>
+            <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">chevron_right</span>
+        </a>
+        <a href="/member/cycle" style="display:flex;align-items:center;gap:12px;padding:12px 16px;text-decoration:none;color:inherit">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">groups</span>
+            <div style="flex:1">
+                <p style="margin:0;font-size:0.72rem;font-weight:600;color:var(--ink)">My Groups</p>
+                <p style="margin:1px 0 0;font-size:0.6rem;color:var(--slate)">@groupsCount active paluwagan group@(groupsCount != 1 ? "s" : "")</p>
+            </div>
+            <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">chevron_right</span>
+        </a>
     </div>
+
+    <p style="margin:0 0 8px;font-size:0.65rem;font-weight:700;color:var(--teal-root)">VERIFICATION</p>
+    <div style="background:var(--surface);border-radius:16px;overflow:hidden;border:1px solid var(--teal-mist);margin-bottom:12px">
+        <a href="/member/verification" style="display:flex;align-items:center;gap:12px;padding:12px 16px;text-decoration:none;color:inherit">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">verified</span>
+            <div style="flex:1">
+                <p style="margin:0;font-size:0.72rem;font-weight:600;color:var(--ink)">Verify Your ID</p>
+                <p style="margin:1px 0 0;font-size:0.6rem;color:var(--slate)">Required to join groups</p>
+            </div>
+            <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">chevron_right</span>
+        </a>
+    </div>
+
+    <p style="margin:0 0 8px;font-size:0.65rem;font-weight:700;color:var(--teal-root)">SUPPORT</p>
+    <div style="background:var(--surface);border-radius:16px;overflow:hidden;border:1px solid var(--teal-mist);margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;border-bottom:1px solid var(--teal-mist)">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">notifications</span>
+            <div style="flex:1">
+                <p style="margin:0;font-size:0.72rem;font-weight:600;color:var(--ink)">Notifications</p>
+                <p style="margin:1px 0 0;font-size:0.6rem;color:var(--slate)">Payment alerts & reminders</p>
+            </div>
+            <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">chevron_right</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;border-bottom:1px solid var(--teal-mist)">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">settings</span>
+            <div style="flex:1">
+                <p style="margin:0;font-size:0.72rem;font-weight:600;color:var(--ink)">App Settings</p>
+                <p style="margin:1px 0 0;font-size:0.6rem;color:var(--slate)">Language & preferences</p>
+            </div>
+            <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">chevron_right</span>
+        </div>
+        <a href="/member/help" style="display:flex;align-items:center;gap:12px;padding:12px 16px;text-decoration:none;color:inherit">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">help</span>
+            <div style="flex:1">
+                <p style="margin:0;font-size:0.72rem;font-weight:600;color:var(--ink)">Help & FAQ</p>
+                <p style="margin:1px 0 0;font-size:0.6rem;color:var(--slate)">How PondoCycle Paluwagan works</p>
+            </div>
+            <span class="material-icons-outlined" style="font-size:16px;color:var(--slate)">chevron_right</span>
+        </a>
+    </div>
+
 </div>
 
 @code {
     [Inject] protected MockDataService Data { get; set; } = default!;
     [Inject] protected AuthService Auth { get; set; } = default!;
     [Inject] protected NavigationManager Nav { get; set; } = default!;
-
-    void Logout()
-    {
-        Auth.LogoutMember();
-        Nav.NavigateTo("/member/login");
-    }
 }

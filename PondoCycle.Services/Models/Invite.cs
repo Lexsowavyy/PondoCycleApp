@@ -10,6 +10,7 @@ public class Invite
     public string HandlerId { get; set; } = string.Empty;
     public string CycleId { get; set; } = string.Empty;
     public string CycleName { get; set; } = string.Empty;
+    public string? MemberId { get; set; }
     public string Status { get; set; } = "pending"; // pending | accepted | rejected | expired
     public string IdType { get; set; } = string.Empty;
     public string IdNumber { get; set; } = string.Empty;

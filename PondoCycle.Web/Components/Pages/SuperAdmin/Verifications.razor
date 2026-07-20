@@ -1,0 +1,337 @@
+@page "/superadmin/verifications"
+@layout SuperAdminLayout
+@inject MockDataService Data
+@inject IJSRuntime JS
+
+@{
+    var pendingCount = _items.Count(v => v.Status == "pending");
+    var approvedToday = _items.Count(v => v.Status == "approved" && v.DecidedAt?.Date == DateTime.Today);
+    var rejectedCount = _items.Count(v => v.Status == "rejected");
+    var totalProcessed = _items.Count(v => v.Status != "pending");
+    var rate = totalProcessed > 0 ? (approvedToday * 100 / totalProcessed) : 0;
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">Super Admin</p>
+        <h1 class="page-title">Verifications</h1>
+    </div>
+    <div class="header-actions">
+        <span style="font-size:0.72rem;color:var(--teal-current);background:var(--teal-mist);padding:4px 12px;border-radius:999px;font-weight:600">@pendingCount pending</span>
+    </div>
+</div>
+
+<div class="page-body">
+    <div class="stat-cards-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--warning-text);font-size:32px">hourglass_empty</span>
+                <p class="stat-label" style="margin:0">Pending</p>
+                <p class="stat-sub">Awaiting review</p>
+            </div>
+            <p class="stat-num">@pendingCount</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--success-text);font-size:32px">check_circle</span>
+                <p class="stat-label" style="margin:0">Approved Today</p>
+                <p class="stat-sub">Verified</p>
+            </div>
+            <p class="stat-num">@approvedToday</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--error-text);font-size:32px">cancel</span>
+                <p class="stat-label" style="margin:0">Rejected</p>
+                <p class="stat-sub">Total rejected</p>
+            </div>
+            <p class="stat-num">@rejectedCount</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:32px">verified</span>
+                <p class="stat-label" style="margin:0">Rate</p>
+                <p class="stat-sub">Approval rate</p>
+            </div>
+            <p class="stat-num">@rate%</p>
+        </div>
+    </div>
+
+    <div class="filter-bar" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:center;background:var(--surface);border-radius:16px;padding:12px 16px">
+        <div style="flex:1;min-width:160px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">search</span>
+            <input type="text" @bind="@_search" placeholder="Search by name..." style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%" />
+        </div>
+        <div style="flex:1;min-width:120px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">status</span>
+            <select @bind="@_filterStatus" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%;cursor:pointer;appearance:none;padding-right:20px">
+                <option value="all">All Status</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+            </select>
+        </div>
+        <div style="flex:1;min-width:100px;display:flex;align-items:center;gap:8px;background:white;border:1.5px solid var(--stone);border-radius:12px;padding:8px 12px">
+            <span class="material-icons-outlined" style="font-size:18px;color:var(--slate)">person</span>
+            <select @bind="@_filterType" style="border:none;outline:none;font-family:Poppins;font-size:0.8rem;color:var(--ink);background:transparent;width:100%;cursor:pointer;appearance:none;padding-right:20px">
+                <option value="all">All Types</option>
+                <option value="member">Member</option>
+                <option value="handler">Handler</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="responsive-table">
+        <table style="width:100%;border-collapse:collapse;font-size:0.8rem">
+            <thead>
+                <tr style="border-bottom:1px solid var(--stone)">
+                    <th style="text-align:left;padding:10px 12px;color:var(--slate);font-weight:600">ID</th>
+                    <th style="text-align:left;padding:10px 12px;color:var(--slate);font-weight:600">Name</th>
+                    <th style="text-align:left;padding:10px 12px;color:var(--slate);font-weight:600">Type</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">ID Type</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">ID Number</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">Submitted</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">Status</th>
+                    <th style="text-align:center;padding:10px 12px;color:var(--slate);font-weight:600">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var v in FilteredItems)
+                {
+                    <tr style="border-bottom:1px solid var(--stone)">
+                        <td style="padding:10px 12px;font-size:0.65rem;font-family:monospace;font-weight:600;color:var(--slate)">@FormatId(v.Id, "V")</td>
+                        <td style="padding:10px 12px;font-weight:600;font-size:0.78rem">@v.FullName</td>
+                        <td style="padding:10px 12px;text-transform:capitalize;font-size:0.72rem;color:var(--slate)">@v.Type</td>
+                        <td style="padding:10px 12px;text-align:center;font-size:0.7rem;color:var(--slate)">@v.IdType</td>
+                        <td style="padding:10px 12px;text-align:center;font-size:0.65rem;font-family:monospace">@v.IdNumber</td>
+                        <td style="padding:10px 12px;text-align:center;font-size:0.65rem;color:var(--slate)">@v.SubmittedAt.ToString("MMM d, yyyy")</td>
+                        <td style="padding:10px 12px;text-align:center">
+                            <span style="color:@(v.Status == "approved" ? "var(--success-text)" : v.Status == "rejected" ? "var(--error-text)" : "var(--warning-text)");font-weight:600;font-size:0.65rem;text-transform:capitalize">@v.Status</span>
+                        </td>
+                        <td style="padding:10px 12px;text-align:center">
+                            <button @onclick="@(() => OpenView(v.Id))" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--teal-current)" title="View">
+                                <span class="material-icons-outlined" style="font-size:18px;vertical-align:middle">visibility</span>
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @if (!FilteredItems.Any())
+                {
+                    <tr>
+                        <td colspan="7" style="text-align:center;padding:32px;color:var(--slate);font-size:0.8rem">No verification records match your filters</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (_viewItem != null)
+{
+    var v = _viewItem;
+
+    <div style="position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.4)" @onclick="@(() => _viewItem = null)">
+        <div class="view-modal" style="background:white;border-radius:20px;max-width:600px;width:100%;max-height:85vh;overflow-y:auto;padding:28px;position:relative" @onclick:stopPropagation>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px">
+                <div>
+                    <div style="display:flex;align-items:center;gap:10px">
+                        <div style="width:40px;height:40px;border-radius:12px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;font-size:1rem;font-weight:800;color:var(--teal-current)">
+                            <span class="material-icons-outlined" style="font-size:20px">verified</span>
+                        </div>
+                        <div>
+                            <p style="margin:0;font-weight:700;font-size:1rem;color:var(--ink)">@v.FullName</p>
+                            <p style="margin:1px 0 0;font-size:0.68rem;color:var(--slate);text-transform:capitalize">@v.Type · Submitted @v.SubmittedAt.ToString("MMM dd, yyyy")</p>
+                        </div>
+                    </div>
+                </div>
+                <button @onclick="@(() => _viewItem = null)" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--slate)">
+                    <span class="material-icons-outlined" style="font-size:24px">close</span>
+                </button>
+            </div>
+
+            <div class="modal-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                <div class="card-white" style="margin:0">
+                    <p style="margin:0 0 10px;font-weight:700;font-size:0.8rem;color:var(--ink)">Personal Info</p>
+                    <div style="display:flex;flex-direction:column;gap:4px;font-size:0.72rem">
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Name</span><span style="color:var(--ink);font-weight:600">@v.FullName</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Email</span><span style="color:var(--ink);font-weight:500">@v.Email</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Phone</span><span style="color:var(--ink);font-weight:500">@v.Phone</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Type</span><span style="color:var(--ink);font-weight:600;text-transform:capitalize">@v.Type</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Occupation</span><span style="color:var(--ink);font-weight:500">@v.Occupation</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Income</span><span style="color:var(--ink);font-weight:500">@v.MonthlyIncome</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">Purpose</span><span style="color:var(--ink);font-weight:500">@v.Purpose</span></div>
+                    </div>
+                </div>
+                <div class="card-white" style="margin:0">
+                    <p style="margin:0 0 10px;font-weight:700;font-size:0.8rem;color:var(--ink)">Submitted Documents</p>
+                    <div style="display:flex;flex-direction:column;gap:8px;font-size:0.72rem">
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">ID Type</span><span style="color:var(--ink);font-weight:600">@v.IdType</span></div>
+                        <div style="display:flex;gap:8px"><span style="color:var(--slate);min-width:90px">ID Number</span><span style="color:var(--ink);font-weight:500;font-family:monospace">@v.IdNumber</span></div>
+                        <div style="margin-top:4px">
+                            <p style="margin:0 0 6px;font-weight:600;font-size:0.72rem;color:var(--ink)">Selfie with ID</p>
+                            <div style="height:80px;background:var(--linen);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--slate);font-size:0.65rem">
+                                <span class="material-icons-outlined" style="font-size:24px;margin-right:6px">image</span> Selfie Image
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:8px;margin-top:4px">
+                            <div style="flex:1">
+                                <p style="margin:0 0 6px;font-weight:600;font-size:0.72rem;color:var(--ink)">ID Front</p>
+                                <div style="height:80px;background:var(--linen);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--slate);font-size:0.65rem">
+                                    <span class="material-icons-outlined" style="font-size:24px;margin-right:6px">image</span> Front
+                                </div>
+                            </div>
+                            <div style="flex:1">
+                                <p style="margin:0 0 6px;font-weight:600;font-size:0.72rem;color:var(--ink)">ID Back</p>
+                                <div style="height:80px;background:var(--linen);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--slate);font-size:0.65rem">
+                                    <span class="material-icons-outlined" style="font-size:24px;margin-right:6px">image</span> Back
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
+                @if (v.Status == "pending")
+                {
+                    <button @onclick="@(() => Approve(v.Id))" style="padding:8px 18px;border-radius:10px;border:1.5px solid var(--success-text);background:transparent;cursor:pointer;font-family:Poppins;font-size:0.75rem;font-weight:600;color:var(--success-text);width:fit-content">
+                        Approve Verification
+                    </button>
+                    <button @onclick="@(() => Reject(v.Id))" style="padding:8px 18px;border-radius:10px;border:1.5px solid var(--error-text);background:transparent;cursor:pointer;font-family:Poppins;font-size:0.75rem;font-weight:600;color:var(--error-text);width:fit-content">
+                        Reject
+                    </button>
+                }
+                <button @onclick="@(() => _viewItem = null)" style="padding:8px 18px;border-radius:10px;border:1.5px solid var(--stone);background:transparent;cursor:pointer;font-family:Poppins;font-size:0.75rem;font-weight:600;color:var(--slate);width:fit-content">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    string _search = "";
+    string _filterStatus = "all";
+    string _filterType = "all";
+    string FormatId(string id, string prefix) => $"{prefix}{new string(id.SkipWhile(c => !char.IsDigit(c)).ToArray()).PadLeft(3, '0')}";
+
+    VerificationItem? _viewItem = null;
+
+    List<VerificationItem> _items = new();
+
+    protected override void OnInitialized()
+    {
+        SeedData();
+    }
+
+    IEnumerable<VerificationItem> FilteredItems =>
+        _items.Where(v =>
+            (string.IsNullOrWhiteSpace(_search) ||
+                v.FullName.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                v.Email.Contains(_search, StringComparison.OrdinalIgnoreCase)) &&
+            (_filterStatus == "all" || v.Status == _filterStatus) &&
+            (_filterType == "all" || v.Type == _filterType)
+        ).OrderBy(v => v.Status == "pending" ? 0 : 1).ThenByDescending(v => v.SubmittedAt);
+
+    void SeedData()
+    {
+        var now = DateTime.Now;
+        _items = new()
+        {
+            new()
+            {
+                Id = "v1", FullName = "Rosa Mercado", Email = "rosa@email.com", Phone = "09171234567",
+                Type = "member", IdType = "National ID", IdNumber = "1234-5678-9012",
+                Occupation = "Market Vendor", MonthlyIncome = "15,000", Purpose = "Savings for sari-sari store expansion",
+                SubmittedAt = now.AddDays(-1), Status = "pending"
+            },
+            new()
+            {
+                Id = "v2", FullName = "Benjie Santos", Email = "benjie@email.com", Phone = "09189876543",
+                Type = "member", IdType = "Driver's License", IdNumber = "D12-34-567890",
+                Occupation = "Tricycle Driver", MonthlyIncome = "12,000", Purpose = "Emergency fund for family",
+                SubmittedAt = now.AddDays(-2), Status = "pending"
+            },
+            new()
+            {
+                Id = "v3", FullName = "Liza Morales", Email = "liza@email.com", Phone = "09061234567",
+                Type = "member", IdType = "Passport", IdNumber = "EB1234567",
+                Occupation = "Online Seller", MonthlyIncome = "25,000", Purpose = "Business capital",
+                SubmittedAt = now.AddDays(-3), Status = "pending"
+            },
+            new()
+            {
+                Id = "v4", FullName = "Marco Villanueva", Email = "marco@pondocycle.com", Phone = "09151234567",
+                Type = "handler", IdType = "National ID", IdNumber = "9876-5432-1098",
+                Occupation = "Barangay Officer", MonthlyIncome = "20,000", Purpose = "Community paluwagan program",
+                SubmittedAt = now.AddDays(-5), Status = "approved", DecidedAt = now.AddDays(-4)
+            },
+            new()
+            {
+                Id = "v5", FullName = "Carlo Mendoza", Email = "carlo@email.com", Phone = "09221234567",
+                Type = "member", IdType = "UMID", IdNumber = "UMID-987-654-321",
+                Occupation = "Fish Vendor", MonthlyIncome = "10,000", Purpose = "Children's school needs",
+                SubmittedAt = now.AddDays(-7), Status = "approved", DecidedAt = now.AddDays(-6)
+            },
+            new()
+            {
+                Id = "v6", FullName = "Ana Reyes", Email = "ana@email.com", Phone = "09172345678",
+                Type = "member", IdType = "National ID", IdNumber = "4567-8901-2345",
+                Occupation = "Laundry Shop Owner", MonthlyIncome = "18,000", Purpose = "Shop renovation",
+                SubmittedAt = now.AddDays(-10), Status = "rejected", DecidedAt = now.AddDays(-8)
+            },
+        };
+    }
+
+    void OpenView(string id)
+    {
+        _viewItem = _items.FirstOrDefault(v => v.Id == id);
+    }
+
+    async Task Approve(string id)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", $"Approve verification for this applicant?");
+        if (confirmed)
+        {
+            var item = _items.FirstOrDefault(v => v.Id == id);
+            if (item != null)
+            {
+                item.Status = "approved";
+                item.DecidedAt = DateTime.Now;
+                _viewItem = _items.FirstOrDefault(v => v.Id == id);
+            }
+        }
+    }
+
+    async Task Reject(string id)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", $"Reject this verification?");
+        if (confirmed)
+        {
+            var item = _items.FirstOrDefault(v => v.Id == id);
+            if (item != null)
+            {
+                item.Status = "rejected";
+                item.DecidedAt = DateTime.Now;
+                _viewItem = null;
+            }
+        }
+    }
+
+    class VerificationItem
+    {
+        public string Id { get; set; } = "";
+        public string FullName { get; set; } = "";
+        public string Email { get; set; } = "";
+        public string Phone { get; set; } = "";
+        public string Type { get; set; } = "member";
+        public string IdType { get; set; } = "";
+        public string IdNumber { get; set; } = "";
+        public string Occupation { get; set; } = "";
+        public string MonthlyIncome { get; set; } = "";
+        public string Purpose { get; set; } = "";
+        public string Status { get; set; } = "pending";
+        public DateTime SubmittedAt { get; set; }
+        public DateTime? DecidedAt { get; set; }
+    }
+}

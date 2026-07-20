@@ -28,9 +28,8 @@ builder.Services.AddSingleton<MockDataService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<JoinRequestService>();
 builder.Services.AddScoped<NotificationService>();
-builder.Services.AddScoped<RiskAnalysisService>();
-builder.Services.AddScoped<WellnessService>();
 builder.Services.AddScoped<NudgeService>();
+builder.Services.AddScoped<CariScoreService>();
 
 var app = builder.Build();
 

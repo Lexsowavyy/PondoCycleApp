@@ -1,0 +1,83 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Nav
+@inject MockDataService Data
+@inject AuthService Auth
+
+<div class="pc-layout">
+    <button class="sidebar-toggle" @onclick="ToggleSidebar">
+        <span class="material-icons-outlined" style="font-size:20px">@(_sidebarOpen ? "close" : "menu")</span>
+    </button>
+    @if (_sidebarOpen)
+    {
+        <div class="sidebar-overlay active" @onclick="CloseSidebar"></div>
+    }
+    <nav class="pc-sidebar @(_sidebarOpen ? "open" : "")">
+        <div class="sidebar-top">
+            <div class="sidebar-logo">
+                <img src="images/logo (2).png" alt="PondoCycle" />
+                <div class="logo-text">
+                    <p class="brand">PondoCycle</p>
+                    <p class="sub">Super Admin</p>
+                </div>
+            </div>
+        </div>
+        <div class="sidebar-nav">
+            @foreach (var tab in Tabs)
+            {
+                <div class="nav-item @(IsActive(tab.Path) ? "active" : "")" @onclick="() => Navigate(tab.Path)">
+                    <span class="material-icons-outlined nav-icon">@tab.Icon</span>
+                    <span class="nav-label">@tab.Label</span>
+                </div>
+            }
+        </div>
+        <div class="sidebar-bottom">
+            <div class="logout-item" @onclick="Logout">
+                <span class="material-icons-outlined" style="font-size:18px">logout</span>
+                <span>Logout</span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="pc-main">
+        <div class="pc-content">
+            @Body
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<(string Path, string Label, string Icon)> Tabs = new()
+    {
+        ("/superadmin", "Dashboard", "dashboard"),
+        ("/superadmin/handlers", "Handlers", "badge"),
+        ("/superadmin/members", "Members", "group"),
+        ("/superadmin/cycles", "Cycles", "sync"),
+        ("/superadmin/payouts", "Payouts", "monetization_on"),
+        ("/superadmin/subscriptions", "Subscriptions", "card_membership"),
+        ("/superadmin/verifications", "Verifications", "verified"),
+        ("/superadmin/reports", "Reports", "bar_chart"),
+        ("/superadmin/audit-logs", "Audit Logs", "history"),
+        ("/superadmin/maintenance", "Maintenance", "build"),
+        ("/superadmin/backups", "Backups", "backup"),
+        ("/superadmin/settings", "Settings", "settings"),
+    };
+
+    bool _sidebarOpen;
+
+    bool IsActive(string path)
+    {
+        var current = Nav.Uri.TrimEnd('/');
+        var target = path.TrimEnd('/');
+        if (target == "/superadmin") return current == "/superadmin";
+        return current.StartsWith(target);
+    }
+
+    void ToggleSidebar() => _sidebarOpen = !_sidebarOpen;
+    void CloseSidebar() => _sidebarOpen = false;
+    void Navigate(string path) { _sidebarOpen = false; Nav.NavigateTo(path); }
+    void Logout()
+    {
+        Auth.LogoutSuperAdmin();
+        Nav.NavigateTo("/login");
+    }
+}

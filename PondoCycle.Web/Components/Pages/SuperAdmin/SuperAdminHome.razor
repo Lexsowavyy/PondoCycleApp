@@ -1,0 +1,462 @@
+@page "/superadmin"
+@layout SuperAdminLayout
+@inject MockDataService Data
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@{
+    var totalHandlers = Data.Handlers.Count;
+    var totalMembers = Data.Members.Count;
+    var totalCycles = Data.Cycles.Count;
+    var activeCycles = Data.Cycles.Count(c => c.Status == "active");
+    var completedCycles = Data.Cycles.Count(c => c.Status == "completed");
+    var totalFunds = Data.Cycles.Sum(c => c.ContributionAmount * c.MemberCount);
+    var paidPayouts = Data.PayoutOrders.Count(p => p.Status == "paid");
+    var pendingPayouts = Data.PayoutOrders.Count(p => p.Status == "pending");
+    var skippedPayouts = Data.PayoutOrders.Count(p => p.Status == "skipped");
+    var verifiedMembers = Data.Members.Count(m => m.IsVerified);
+    var verifiedHandlers = Data.Handlers.Count(h => h.IsVerified);
+    var highReliability = Data.Members.Count(m => m.ReliabilityScore >= 80);
+    var moderateReliability = Data.Members.Count(m => m.ReliabilityScore >= 50 && m.ReliabilityScore < 80);
+    var lowReliability = Data.Members.Count(m => m.ReliabilityScore < 50);
+    var totalSubRevenue = Data.UserSubscriptions.Where(s => s.Status == "active" || s.Status == "trialing").Sum(s => s.Price);
+    var pendingVerifications = Data.Members.Count(m => !m.IsVerified) + Data.Handlers.Count(h => !h.IsVerified);
+    var alerts = Data.BehavioralAlerts.Where(a => a.Type == "overdue" && a.RespondedAt == null).Count();
+    var lastBackupDate = DateTime.Now.AddDays(-1);
+    var totalBackups = 3;
+    var activeScheduledJobs = 4;
+    var featureTogglesOn = 3;
+    var lastIntegrityCheck = DateTime.Now.AddDays(-2);
+
+    var paidContribs = Data.Contributions.Count(c => c.Status == "paid");
+    var pendingContribs = Data.Contributions.Count(c => c.Status == "pending");
+    var lateContribs = Data.Contributions.Count(c => c.Status == "late");
+
+    var activeSubs = Data.UserSubscriptions.Count(s => s.Status == "active");
+    var trialingSubs = Data.UserSubscriptions.Count(s => s.Status == "trialing");
+    var cancelledSubs = Data.UserSubscriptions.Count(s => s.Status == "cancelled");
+    var expiredSubs = Data.UserSubscriptions.Count(s => s.Status == "expired");
+
+    var recentActivity = new List<ActivityItem>();
+    foreach (var p in Data.PayoutOrders.OrderByDescending(x => x.PaidAt ?? x.AssignedAt).Take(5))
+    {
+        recentActivity.Add(new() { Icon = p.Status == "paid" ? "check_circle" : "schedule", Color = p.Status == "paid" ? "var(--teal-deep)" : "var(--slate)", Title = $"{p.MemberName} — {p.CycleName}", Desc = $"Round {p.Round} · {p.Status}", Time = (p.PaidAt ?? p.AssignedAt)?.ToString("MMM d") ?? "" });
+    }
+    foreach (var h in Data.Handlers.OrderByDescending(x => x.CreatedAt).Take(3))
+    {
+        recentActivity.Add(new() { Icon = "person_add", Color = "var(--teal-current)", Title = $"{h.FullName} joined as handler", Desc = h.Email, Time = h.CreatedAt.ToString("MMM d") });
+    }
+    recentActivity = recentActivity.OrderByDescending(x => x.Time).Take(6).ToList();
+
+    var topHandlers = Data.Handlers.OrderByDescending(h => h.TotalMembers).Take(3).ToList();
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">Super Admin</p>
+        <h1 class="page-title">Dashboard</h1>
+    </div>
+    <div class="header-actions">
+        <span style="font-size:0.72rem;color:var(--teal-current);background:var(--teal-mist);padding:4px 12px;border-radius:999px;font-weight:600">@DateTime.Now.ToString("MMMM dd, yyyy")</span>
+    </div>
+</div>
+
+<div class="page-body">
+
+    <div class="grid-top">
+        <div class="card-dark" style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px;min-height:120px">
+            <div style="display:flex;align-items:center;gap:16px">
+                <span class="material-icons-outlined" style="font-size:32px;color:var(--teal-foam)">account_balance</span>
+                <div>
+                    <p style="margin:0;color:var(--teal-foam);font-size:0.68rem;font-weight:600;letter-spacing:0.04em">TOTAL FUNDS POOLED</p>
+                    <p class="funds-sub" style="margin:4px 0 0">@totalCycles cycles · @activeCycles active</p>
+                </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px">
+                <p style="margin:0;font-size:1.8rem;font-weight:800;color:white;line-height:1">@totalFunds.ToString("N0")</p>
+                <div style="display:flex;flex-direction:column;gap:6px">
+                    <button class="btn-coral" style="min-width:0;padding:6px 14px;font-size:0.7rem" @onclick="@(() => Nav.NavigateTo("/superadmin/reports"))">Reports</button>
+                    <button class="btn-outline" style="min-width:0;padding:6px 14px;font-size:0.7rem" @onclick="@(() => Nav.NavigateTo("/superadmin/payouts"))">Payouts</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-dark" style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px;min-height:120px">
+            <div style="display:flex;align-items:center;gap:16px">
+                <span class="material-icons-outlined" style="font-size:32px;color:var(--teal-foam)">trending_up</span>
+                <div>
+                    <p style="margin:0;color:var(--teal-foam);font-size:0.68rem;font-weight:600;letter-spacing:0.04em">Platform Revenue</p>
+                    <p style="margin:4px 0 0;font-size:0.65rem;color:rgba(255,255,255,0.45)">@Data.UserSubscriptions.Count(s => s.PlanName != "Basic" && (s.Status == "active" || s.Status == "trialing")) premium · @Data.UserSubscriptions.Count(s => s.Status == "active" || s.Status == "trialing") subs</p>
+                </div>
+            </div>
+            <div style="text-align:right">
+                <p style="margin:0;font-size:1.8rem;font-weight:800;color:var(--coral-ember);line-height:1">@totalSubRevenue.ToString("N0")</p>
+                <p style="margin:4px 0 0;font-size:0.62rem;color:rgba(255,255,255,0.45)">MRR · avg @($"{totalSubRevenue / (Data.UserSubscriptions.Count(s => s.Status == "active" || s.Status == "trialing") > 0 ? Data.UserSubscriptions.Count(s => s.Status == "active" || s.Status == "trialing") : 1):N2}")</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-4">
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:32px">badge</span>
+                <p class="stat-label" style="margin:0">Handlers</p>
+                <p class="stat-sub">(@verifiedHandlers verified)</p>
+            </div>
+            <p class="stat-num">@totalHandlers</p>
+        </div>
+
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:#3B82F6;font-size:32px">group</span>
+                <p class="stat-label" style="margin:0">Members</p>
+                <p class="stat-sub">(@verifiedMembers verified)</p>
+            </div>
+            <p class="stat-num">@totalMembers</p>
+        </div>
+
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--coral-ember);font-size:32px">sync</span>
+                <p class="stat-label" style="margin:0">Cycles</p>
+                <p class="stat-sub">(@completedCycles completed)</p>
+            </div>
+            <p class="stat-num">@activeCycles</p>
+        </div>
+
+        <div class="stat-card-inline" style="cursor:pointer" @onclick="@(() => Nav.NavigateTo("/superadmin/verifications"))">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--warning-text);font-size:32px">verified</span>
+                <p class="stat-label" style="margin:0">Verifications</p>
+                <p class="stat-sub">(@(pendingVerifications > 0 ? "action needed" : "all clear"))</p>
+            </div>
+            <p class="stat-num">@pendingVerifications</p>
+        </div>
+    </div>
+
+    <div class="card-white">
+        <div class="widget-header">
+            <h3>Collection Trend</h3>
+            <span style="font-size:0.65rem;color:var(--teal-current);font-weight:600;background:var(--teal-mist);padding:3px 12px;border-radius:999px">@paidContribs paid / @(paidContribs + pendingContribs + lateContribs) total</span>
+        </div>
+        <p style="margin:0 0 12px;font-size:0.72rem;color:var(--slate)">6-month collection performance across all cycles</p>
+        <div id="collectionTrendChart" style="height:210px"></div>
+    </div>
+
+    <div class="grid-dashboard-charts">
+        <div class="card-white">
+            <p class="chart-card-title">Payout Overview</p>
+            <div class="donut-layout">
+                <div class="donut-chart">
+                    <div id="payoutDonutChart" style="height:170px"></div>
+                </div>
+                <div class="chart-legend">
+                    <div class="chart-legend-item">
+                        <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:#059669"></span>Paid</span>
+                        <span class="count">@paidPayouts</span>
+                    </div>
+                    <div class="chart-legend-item">
+                        <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:#D97706"></span>Pending</span>
+                        <span class="count">@pendingPayouts</span>
+                    </div>
+                    <div class="chart-legend-item">
+                        <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:var(--slate)"></span>Skipped</span>
+                        <span class="count">@skippedPayouts</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-white">
+            <p class="chart-card-title">Contribution Status</p>
+            <div class="donut-layout">
+                <div class="donut-chart">
+                    <div id="contribDonutChart" style="height:170px"></div>
+                </div>
+                <div class="chart-legend">
+                    <div class="chart-legend-item">
+                        <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:#059669"></span>Paid</span>
+                        <span class="count">@paidContribs</span>
+                    </div>
+                    <div class="chart-legend-item">
+                        <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:#D97706"></span>Pending</span>
+                        <span class="count">@pendingContribs</span>
+                    </div>
+                    <div class="chart-legend-item">
+                        <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:#DC2626"></span>Late</span>
+                        <span class="count">@lateContribs</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="card-white">
+            <div class="widget-header">
+                <h3>Member Reliability</h3>
+            </div>
+            <div id="reliabilityChart" style="height:200px"></div>
+        </div>
+        <div class="card-white">
+            <p class="chart-card-title">Subscription Breakdown</p>
+            <div class="donut-layout">
+                <div class="donut-chart">
+                    <div id="subDonutChart" style="height:170px"></div>
+                </div>
+                <div class="chart-legend">
+                    <div class="chart-legend-item">
+                        <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:#059669"></span>Active</span>
+                        <span class="count">@activeSubs</span>
+                    </div>
+                    <div class="chart-legend-item">
+                        <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:#3B82F6"></span>Trialing</span>
+                        <span class="count">@trialingSubs</span>
+                    </div>
+                    <div class="chart-legend-item">
+                        <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:var(--slate)"></span>Cancelled</span>
+                        <span class="count">@cancelledSubs</span>
+                    </div>
+                    <div class="chart-legend-item">
+                        <span style="display:flex;align-items:center;gap:6px"><span class="dot" style="background:#DC2626"></span>Expired</span>
+                        <span class="count">@expiredSubs</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="card-white">
+            <div class="widget-header">
+                <h3>System Health</h3>
+                <span class="widget-link" @onclick="@(() => Nav.NavigateTo("/superadmin/maintenance"))">Manage →</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--teal-mist)">
+                    <div style="width:32px;height:32px;border-radius:8px;background:var(--success-bg);display:flex;align-items:center;justify-content:center">
+                        <span class="material-icons-outlined" style="font-size:14px;color:var(--success-text)">check_circle</span>
+                    </div>
+                    <span style="flex:1;font-size:0.72rem;color:var(--ink)">Platform status</span>
+                    <span style="font-size:0.72rem;font-weight:700;color:var(--success-text)">Operational</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--teal-mist)">
+                    <div style="width:32px;height:32px;border-radius:8px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center">
+                        <span class="material-icons-outlined" style="font-size:14px;color:var(--teal-current)">schedule</span>
+                    </div>
+                    <span style="flex:1;font-size:0.72rem;color:var(--ink)">Scheduled jobs</span>
+                    <span style="font-size:0.72rem;font-weight:700;color:var(--teal-deep)">@activeScheduledJobs active</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--teal-mist)">
+                    <div style="width:32px;height:32px;border-radius:8px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center">
+                        <span class="material-icons-outlined" style="font-size:14px;color:var(--teal-current)">toggle_on</span>
+                    </div>
+                    <span style="flex:1;font-size:0.72rem;color:var(--ink)">Feature toggles</span>
+                    <span style="font-size:0.72rem;font-weight:700;color:var(--teal-deep)">@featureTogglesOn enabled</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;padding:8px 0;">
+                    <div style="width:32px;height:32px;border-radius:8px;background:var(--success-bg);display:flex;align-items:center;justify-content:center">
+                        <span class="material-icons-outlined" style="font-size:14px;color:var(--success-text)">analytics</span>
+                    </div>
+                    <span style="flex:1;font-size:0.72rem;color:var(--ink)">Last integrity check</span>
+                    <span style="font-size:0.72rem;font-weight:700;color:var(--slate)">@lastIntegrityCheck.ToString("MMM d")</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-white">
+            <div class="widget-header">
+                <h3>Backup Status</h3>
+                <span class="widget-link" @onclick="@(() => Nav.NavigateTo("/superadmin/backups"))">View All →</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--teal-mist)">
+                    <div style="width:32px;height:32px;border-radius:8px;background:var(--success-bg);display:flex;align-items:center;justify-content:center">
+                        <span class="material-icons-outlined" style="font-size:14px;color:var(--success-text)">backup</span>
+                    </div>
+                    <span style="flex:1;font-size:0.72rem;color:var(--ink)">Last backup</span>
+                    <span style="font-size:0.72rem;font-weight:700;color:var(--teal-deep)">@lastBackupDate.ToString("MMM d, h:mm tt")</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--teal-mist)">
+                    <div style="width:32px;height:32px;border-radius:8px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center">
+                        <span class="material-icons-outlined" style="font-size:14px;color:var(--teal-current)">folder</span>
+                    </div>
+                    <span style="flex:1;font-size:0.72rem;color:var(--ink)">Total backups</span>
+                    <span style="font-size:0.72rem;font-weight:700;color:var(--teal-deep)">@totalBackups</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--teal-mist)">
+                    <div style="width:32px;height:32px;border-radius:8px;background:var(--success-bg);display:flex;align-items:center;justify-content:center">
+                        <span class="material-icons-outlined" style="font-size:14px;color:var(--success-text)">check_circle</span>
+                    </div>
+                    <span style="flex:1;font-size:0.72rem;color:var(--ink)">Status</span>
+                    <span style="font-size:0.72rem;font-weight:700;color:var(--success-text)">All healthy</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;padding:8px 0;">
+                    <div style="width:32px;height:32px;border-radius:8px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center">
+                        <span class="material-icons-outlined" style="font-size:14px;color:var(--teal-current)">storage</span>
+                    </div>
+                    <span style="flex:1;font-size:0.72rem;color:var(--ink)">Auto-backup</span>
+                    <span style="font-size:0.72rem;font-weight:700;color:var(--teal-deep)">Enabled (daily)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="card-white">
+            <div class="widget-header">
+                <h3>Today's Tasks</h3>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--teal-mist)">
+                    <div style="width:32px;height:32px;border-radius:8px;background:var(--warning-bg);display:flex;align-items:center;justify-content:center">
+                        <span class="material-icons-outlined" style="font-size:14px;color:var(--warning-text)">report_problem</span>
+                    </div>
+                    <span style="flex:1;font-size:0.72rem;color:var(--ink)">Unresponded alerts</span>
+                    <span style="font-size:0.72rem;font-weight:700;color:var(--warning-text)">@alerts</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--teal-mist)">
+                    <div style="width:32px;height:32px;border-radius:8px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center">
+                        <span class="material-icons-outlined" style="font-size:14px;color:var(--teal-current)">group</span>
+                    </div>
+                    <span style="flex:1;font-size:0.72rem;color:var(--ink)">Total members</span>
+                    <span style="font-size:0.72rem;font-weight:700;color:var(--teal-deep)">@totalMembers</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;padding:10px 0;">
+                    <div style="width:32px;height:32px;border-radius:8px;background:var(--error-bg);display:flex;align-items:center;justify-content:center">
+                        <span class="material-icons-outlined" style="font-size:14px;color:var(--error-text)">warning</span>
+                    </div>
+                    <span style="flex:1;font-size:0.72rem;color:var(--ink)">Low reliability members</span>
+                    <span style="font-size:0.72rem;font-weight:700;color:var(--error-text)">@lowReliability</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-white">
+            <div class="widget-header">
+                <h3>Top Handlers</h3>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+                @foreach (var h in topHandlers)
+                {
+                    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--teal-mist)">
+                        <div style="width:28px;height:28px;border-radius:8px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:700;color:var(--teal-current)">@h.FullName[..1]</div>
+                        <div style="flex:1;min-width:0">
+                            <p style="margin:0;font-size:0.7rem;font-weight:600;color:var(--ink)">@h.FullName</p>
+                            <p style="margin:1px 0 0;font-size:0.62rem;color:var(--slate)">@h.TotalMembers members · @h.ActiveCycles cycles</p>
+                        </div>
+                        <span style="font-size:0.62rem;font-weight:600;color:var(--teal-current)">@h.TotalFundsPooled.ToString("N0")</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="card-white">
+            <div class="widget-header">
+                <h3>Recent Activity</h3>
+                <span class="widget-link" @onclick="@(() => Nav.NavigateTo("/superadmin/audit-logs"))">View All →</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+                @foreach (var a in recentActivity)
+                {
+                    <div style="display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--teal-mist)">
+                        <div style="width:28px;height:28px;border-radius:8px;background:@a.Color;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                            <span class="material-icons-outlined" style="font-size:14px;color:white">@a.Icon</span>
+                        </div>
+                        <div style="flex:1;min-width:0">
+                            <p style="margin:0;font-size:0.7rem;font-weight:600;color:var(--ink)">@a.Title</p>
+                            <p style="margin:1px 0 0;font-size:0.62rem;color:var(--slate)">@a.Desc</p>
+                        </div>
+                        <span style="font-size:0.58rem;color:#B4B2A9;white-space:nowrap">@a.Time</span>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="card-white">
+            <div class="widget-header">
+                <h3>Quick Actions</h3>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+                <button @onclick="@(() => Nav.NavigateTo("/superadmin/verifications"))" style="padding:10px 14px;border-radius:10px;border:1.5px solid var(--stone);background:var(--surface);cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px;width:100%;text-align:left">
+                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">verified</span> Review Verifications
+                </button>
+                <button @onclick="@(() => Nav.NavigateTo("/superadmin/reports"))" style="padding:10px 14px;border-radius:10px;border:1.5px solid var(--stone);background:var(--surface);cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px;width:100%;text-align:left">
+                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">analytics</span> View Reports
+                </button>
+                <button @onclick="@(() => Nav.NavigateTo("/superadmin/backups"))" style="padding:10px 14px;border-radius:10px;border:1.5px solid var(--stone);background:var(--surface);cursor:pointer;font-family:Poppins;font-size:0.78rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px;width:100%;text-align:left">
+                    <span class="material-icons-outlined" style="font-size:18px;color:var(--teal-current)">backup</span> Run Backup
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Task.Delay(200);
+            await RenderCharts();
+        }
+    }
+
+    async Task RenderCharts()
+    {
+        var paidPayouts = Data.PayoutOrders.Count(p => p.Status == "paid");
+        var pendingPayouts = Data.PayoutOrders.Count(p => p.Status == "pending");
+        var skippedPayouts = Data.PayoutOrders.Count(p => p.Status == "skipped");
+        var paidContribs = Data.Contributions.Count(c => c.Status == "paid");
+        var pendingContribs = Data.Contributions.Count(c => c.Status == "pending");
+        var lateContribs = Data.Contributions.Count(c => c.Status == "late");
+        var highReliability = Data.Members.Count(m => m.ReliabilityScore >= 80);
+        var moderateReliability = Data.Members.Count(m => m.ReliabilityScore >= 50 && m.ReliabilityScore < 80);
+        var lowReliability = Data.Members.Count(m => m.ReliabilityScore < 50);
+        var activeSubs = Data.UserSubscriptions.Count(s => s.Status == "active");
+        var trialingSubs = Data.UserSubscriptions.Count(s => s.Status == "trialing");
+        var cancelledSubs = Data.UserSubscriptions.Count(s => s.Status == "cancelled");
+        var expiredSubs = Data.UserSubscriptions.Count(s => s.Status == "expired");
+
+        var now = DateTime.Now;
+        var monthlyLabels = new List<string>();
+        var monthlyData = new List<double>();
+        for (int i = 5; i >= 0; i--)
+        {
+            var month = now.AddMonths(-i);
+            var start = new DateTime(month.Year, month.Month, 1);
+            var end = start.AddMonths(1);
+            var total = (double)Data.Contributions
+                .Where(c => c.Status == "paid" && c.PaidAt >= start && c.PaidAt < end)
+                .Sum(c => c.Amount);
+            monthlyData.Add(total);
+            monthlyLabels.Add(month.ToString("MMM"));
+        }
+
+        var j = (object o) => System.Text.Json.JsonSerializer.Serialize(o);
+
+        await JS.InvokeVoidAsync("eval", "Apex ? 1 : 0");
+        await Task.Delay(50);
+
+        await JS.InvokeVoidAsync("eval", "new ApexCharts(document.querySelector('#payoutDonutChart'), " + j(new { chart = new { type = "donut", height = 170, toolbar = new { show = false } }, colors = new[] { "#059669", "#D97706", "#888780" }, dataLabels = new { enabled = false }, stroke = new { show = false }, legend = new { show = false }, plotOptions = new { pie = new { donut = new { size = "72%" } } }, series = new[] { paidPayouts, pendingPayouts, skippedPayouts }, labels = new[] { "Paid", "Pending", "Skipped" } }) + ").render()");
+
+        await JS.InvokeVoidAsync("eval", "new ApexCharts(document.querySelector('#contribDonutChart'), " + j(new { chart = new { type = "donut", height = 170, toolbar = new { show = false } }, colors = new[] { "#059669", "#D97706", "#DC2626" }, dataLabels = new { enabled = false }, stroke = new { show = false }, legend = new { show = false }, plotOptions = new { pie = new { donut = new { size = "72%" } } }, series = new[] { paidContribs, pendingContribs, lateContribs }, labels = new[] { "Paid", "Pending", "Late" } }) + ").render()");
+
+        await JS.InvokeVoidAsync("eval", "new ApexCharts(document.querySelector('#collectionTrendChart'), " + j(new { chart = new { type = "area", height = 210, toolbar = new { show = false } }, colors = new[] { "#1D9E75" }, fill = new { gradient = new { shadeIntensity = 1, opacityFrom = 0.35, opacityTo = 0 } }, dataLabels = new { enabled = false }, stroke = new { curve = "smooth", width = 2.5 }, xaxis = new { categories = monthlyLabels.ToArray(), labels = new { style = new { colors = "#888780", fontSize = "10px" } } }, yaxis = new { labels = new { style = new { colors = "#888780", fontSize = "10px" } } }, grid = new { borderColor = "#F1EFE8" }, series = new[] { new { name = "Collection", data = monthlyData.ToArray() } } }) + ").render()");
+
+        await JS.InvokeVoidAsync("eval", "new ApexCharts(document.querySelector('#reliabilityChart'), " + j(new { chart = new { type = "bar", height = 200, toolbar = new { show = false } }, colors = new[] { "#059669", "#D97706", "#DC2626" }, plotOptions = new { bar = new { horizontal = true, distributed = true, borderRadius = 4, barHeight = "55%" } }, dataLabels = new { enabled = false }, xaxis = new { categories = new[] { "High (80+)", "Moderate (50-79)", "Low (<50)" }, labels = new { style = new { colors = "#888780", fontSize = "10px" } } }, yaxis = new { labels = new { style = new { colors = "#888780", fontSize = "10px" } } }, grid = new { borderColor = "#F1EFE8" }, series = new[] { new { name = "Members", data = new[] { highReliability, moderateReliability, lowReliability } } } }) + ").render()");
+
+        await JS.InvokeVoidAsync("eval", "new ApexCharts(document.querySelector('#subDonutChart'), " + j(new { chart = new { type = "donut", height = 170, toolbar = new { show = false } }, colors = new[] { "#059669", "#3B82F6", "#888780", "#DC2626" }, dataLabels = new { enabled = false }, stroke = new { show = false }, legend = new { show = false }, plotOptions = new { pie = new { donut = new { size = "72%" } } }, series = new[] { activeSubs, trialingSubs, cancelledSubs, expiredSubs }, labels = new[] { "Active", "Trialing", "Cancelled", "Expired" } }) + ").render()");
+    }
+
+    class ActivityItem
+    {
+        public string Icon { get; set; } = "";
+        public string Color { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Desc { get; set; } = "";
+        public string Time { get; set; } = "";
+    }
+}

@@ -13,4 +13,7 @@ public class Handler
     public int ActiveCycles { get; set; }
     public int TotalMembers { get; set; }
     public decimal TotalFundsPooled { get; set; }
+    public string DateOfBirth { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public string Occupation { get; set; } = string.Empty;
 }

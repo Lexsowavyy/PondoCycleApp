@@ -1,7 +1,7 @@
 @page "/register"
 @layout BlankLayout
 
-<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F1EFE8;padding:20px">
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F5F5F5;padding:20px">
     <div style="width:100%;max-width:680px;background:#F5F5F5;border-radius:24px;overflow:hidden;border:1px solid #D3D1C7;box-shadow:0 4px 24px rgba(15,110,86,0.08)">
         <div style="background:#04342C;padding:36px 20px 30px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
             <img src="images/logo (2).png" alt="PondoCycle" width="72" height="72" style="object-fit:contain" />
@@ -62,10 +62,10 @@
             </p>
             <div style="display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:360px;padding-right:4px">
                 <PcInputField InputId="name" Label="Full Name" Icon="person" Placeholder="@(_role == "handler" ? "Juan Dela Cruz" : "Sofia Bautista")" AutoComplete="name" Value="@_name" ValueChanged="@((string v) => _name = v)" />
+                <PcInputField InputId="dob" Label="Date of Birth" FieldType="date" Value="@_dob" ValueChanged="@((string v) => _dob = v)" />
+                <PcInputField InputId="address" Label="Current Address" Icon="home" Placeholder="City, Province" Value="@_address" ValueChanged="@((string v) => _address = v)" />
                 @if (_role == "handler")
                 {
-                    <PcInputField InputId="dob" Label="Date of Birth" FieldType="date" Value="@_dob" ValueChanged="@((string v) => _dob = v)" />
-                    <PcInputField InputId="address" Label="Current Address" Icon="home" Placeholder="City, Province" Value="@_address" ValueChanged="@((string v) => _address = v)" />
                     <div style="display:flex;flex-direction:column;gap:6px;width:100%">
                         <label for="occupation-select" style="font-weight:600;font-size:0.75rem;color:#444441">Occupation / Business</label>
                         <div style="position:relative;width:100%">
@@ -154,6 +154,10 @@
 @code {
     [Inject] protected AuthService Auth { get; set; } = default!;
     [Inject] protected NavigationManager Nav { get; set; } = default!;
+    [Inject] protected MockDataService Data { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "code")]
+    public string? InviteCodeFromQuery { get; set; }
 
     int Step = 0;
     string _role = "";
@@ -186,12 +190,16 @@
         _loading = true;
         if (_role == "handler")
         {
+            var occ = _occupation == "Others" && !string.IsNullOrWhiteSpace(_occupationOther) ? _occupationOther : _occupation;
             var handler = new global::PondoCycle.Services.Models.Handler
             {
                 FullName = _name,
                 Phone = _phone,
                 Email = _email,
                 PasswordHash = _password,
+                DateOfBirth = _dob,
+                Address = _address,
+                Occupation = occ,
             };
             await Auth.RegisterHandler(handler);
             _loading = false;
@@ -199,15 +207,43 @@
         }
         else
         {
+            var occupation = _occupation == "Others" && !string.IsNullOrWhiteSpace(_occupationOther) ? _occupationOther : _occupation;
             var member = new global::PondoCycle.Services.Models.Member
             {
                 FullName = _name,
                 Phone = _phone,
                 Email = _email,
                 PasswordHash = _password,
+                DateOfBirth = _dob,
+                Address = _address,
+                Occupation = occupation,
             };
-            await Auth.RegisterMember(member);
+            var result = await Auth.RegisterMember(member);
             _loading = false;
+            if (result != null && !string.IsNullOrWhiteSpace(InviteCodeFromQuery))
+            {
+                var cycle = Data.Cycles.FirstOrDefault(c =>
+                    c.InviteCode.Equals(InviteCodeFromQuery.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (cycle != null)
+                {
+                    Data.Invites.Add(new global::PondoCycle.Services.Models.Invite
+                    {
+                        Id = "inv_" + Guid.NewGuid().ToString("N")[..8],
+                        Code = InviteCodeFromQuery.Trim(),
+                        FullName = result.FullName,
+                        Email = result.Email,
+                        Phone = result.Phone,
+                        HandlerId = cycle.HandlerId,
+                        CycleId = cycle.Id,
+                        CycleName = cycle.Name,
+                        Status = "accepted",
+                        MemberId = result.Id,
+                        SentAt = DateTime.Now,
+                        AcceptedAt = DateTime.Now,
+                        ExpiresAt = DateTime.Now.AddDays(30),
+                    });
+                }
+            }
             Nav.NavigateTo("/member/verification");
         }
     }

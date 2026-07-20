@@ -1,0 +1,437 @@
+@page "/superadmin/reports"
+@layout SuperAdminLayout
+@inject MockDataService Data
+@inject IJSRuntime JS
+
+@{
+    var now = DateTime.Now;
+
+    var totalHandlers = Data.Handlers.Count;
+    var totalMembers = Data.Members.Count;
+    var totalCycles = Data.Cycles.Count;
+    var activeCycles = Data.Cycles.Count(c => c.Status == "active");
+    var completedCycles = Data.Cycles.Count(c => c.Status == "completed");
+    var totalFunds = Data.Cycles.Sum(c => c.ContributionAmount * c.MemberCount);
+
+    var allContribs = Data.Contributions.ToList();
+    var paidContribs = allContribs.Count(c => c.Status == "paid");
+    var lateContribs = allContribs.Count(c => c.Status == "late");
+    var pendingContribs = allContribs.Count(c => c.Status == "pending");
+    var collectionRate = allContribs.Count > 0 ? paidContribs * 100 / allContribs.Count : 0;
+
+    var allPayouts = Data.PayoutOrders.ToList();
+    var paidPayouts = allPayouts.Count(p => p.Status == "paid");
+    var pendingPayouts = allPayouts.Count(p => p.Status == "pending");
+    var skippedPayouts = allPayouts.Count(p => p.Status == "skipped");
+
+    var avgReliability = Data.Members.Count > 0 ? Data.Members.Average(m => m.ReliabilityScore) : 0;
+    var highReliability = Data.Members.Count(m => m.ReliabilityScore >= 80);
+    var moderateReliability = Data.Members.Count(m => m.ReliabilityScore >= 50 && m.ReliabilityScore < 80);
+    var lowReliability = Data.Members.Count(m => m.ReliabilityScore < 50);
+    var verifiedRate = Data.Members.Count > 0 ? (double)Data.Members.Count(m => m.IsVerified) / Data.Members.Count * 100 : 0;
+
+    var totalAlerts = Data.BehavioralAlerts.Count;
+    var resolvedAlerts = Data.BehavioralAlerts.Count(a => a.RespondedAt != null);
+
+    var subscriptions = Data.UserSubscriptions.ToList();
+    var activeSubs = subscriptions.Count(s => s.Status == "active");
+    var trialingSubs = subscriptions.Count(s => s.Status == "trialing");
+    var cancelledSubs = subscriptions.Count(s => s.Status == "cancelled");
+    var expiredSubs = subscriptions.Count(s => s.Status == "expired");
+    var mrr = subscriptions.Where(s => s.Status == "active" || s.Status == "trialing").Sum(s => s.Price);
+
+    var topHandlers = Data.Handlers.OrderByDescending(h => h.TotalFundsPooled).Take(5).ToList();
+    var topMembers = Data.Members.OrderByDescending(m => m.ReliabilityScore).Take(5).ToList();
+
+    var weeklyCycles = Data.Cycles.Count(c => c.Frequency == "weekly");
+    var biweeklyCycles = Data.Cycles.Count(c => c.Frequency == "biweekly");
+    var monthlyCycles = Data.Cycles.Count(c => c.Frequency == "monthly");
+    var weeklyCompletion = weeklyCycles > 0 ? Data.Cycles.Count(c => c.Frequency == "weekly" && c.Status == "completed") * 100 / weeklyCycles : 0;
+    var biweeklyCompletion = biweeklyCycles > 0 ? Data.Cycles.Count(c => c.Frequency == "biweekly" && c.Status == "completed") * 100 / biweeklyCycles : 0;
+    var monthlyCompletion = monthlyCycles > 0 ? Data.Cycles.Count(c => c.Frequency == "monthly" && c.Status == "completed") * 100 / monthlyCycles : 0;
+}
+
+<div class="page-header">
+    <div>
+        <p class="breadcrumb">Super Admin</p>
+        <h1 class="page-title">Reports</h1>
+    </div>
+    <div class="header-actions">
+        <select @bind="@_range" style="border:1.5px solid var(--stone);border-radius:10px;padding:6px 12px;font-family:Poppins;font-size:0.75rem;color:var(--ink);background:white;outline:none;cursor:pointer;appearance:none;padding-right:24px">
+            <option value="30">Last 30 Days</option>
+            <option value="90">Last 90 Days</option>
+            <option value="365">Last Year</option>
+            <option value="0">All Time</option>
+        </select>
+        <button @onclick="@ExportCsv" style="background:var(--teal-current);color:white;border:none;border-radius:10px;padding:6px 14px;font-family:Poppins;font-size:0.75rem;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px">
+            <span class="material-icons-outlined" style="font-size:16px">download</span> Export CSV
+        </button>
+    </div>
+</div>
+
+<div class="page-body">
+    <div class="stat-cards-4" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--coral-ember);font-size:32px">account_balance</span>
+                <p class="stat-label" style="margin:0">Total Funds Pooled</p>
+                <p class="stat-sub">Across @totalCycles cycles</p>
+            </div>
+            <p class="stat-num">@totalFunds.ToString("N0")</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:32px">group</span>
+                <p class="stat-label" style="margin:0">Total Users</p>
+                <p class="stat-sub">@totalHandlers handlers · @totalMembers members</p>
+            </div>
+            <p class="stat-num">@(totalHandlers + totalMembers)</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--success-text);font-size:32px">checklist</span>
+                <p class="stat-label" style="margin:0">Collection Rate</p>
+                <p class="stat-sub">@paidContribs paid / @allContribs.Count total</p>
+            </div>
+            <p class="stat-num">@collectionRate%</p>
+        </div>
+        <div class="stat-card-inline">
+            <div class="stat-left">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:32px">verified</span>
+                <p class="stat-label" style="margin:0">Verification Rate</p>
+                <p class="stat-sub">@verifiedRate.ToString("N0")% of members</p>
+            </div>
+            <p class="stat-num">@Data.Members.Count(m => m.IsVerified)</p>
+        </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px">
+        <div >
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.82rem;color:var(--ink)">Monthly Subscription Revenue</p>
+            <div style="display:flex;align-items:flex-end;gap:6px;height:120px;padding-top:8px">
+                @foreach (var m in MonthlyRevenue)
+                {
+                    var maxRev = MonthlyRevenue.Max(x => x.Value);
+                    var pct = maxRev > 0 ? m.Value * 100 / maxRev : 0;
+                    <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
+                        <span style="font-size:0.55rem;font-weight:600;color:var(--slate)">@m.Value.ToString("N0")</span>
+                        <div style="width:100%;background:var(--teal-mist);border-radius:6px 6px 0 0;height:@(pct)%;min-height:8px;display:flex;align-items:flex-end;justify-content:center;position:relative">
+                            <div style="width:100%;background:var(--teal-current);border-radius:6px 6px 0 0;height:100%"></div>
+                        </div>
+                        <span style="font-size:0.55rem;color:var(--slate)">@m.Label</span>
+                    </div>
+                }
+            </div>
+        </div>
+        <div >
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.82rem;color:var(--ink)">Platform Growth</p>
+            <div style="display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span style="font-size:0.72rem;color:var(--slate)">Handlers</span>
+                    <span style="font-size:0.85rem;font-weight:700;color:var(--ink)">@totalHandlers</span>
+                </div>
+                <div style="height:6px;background:var(--teal-mist);border-radius:999px;overflow:hidden">
+                    <div style="height:100%;width:@(totalHandlers > 0 ? totalHandlers * 100 / (totalHandlers + totalMembers) : 0)%;background:var(--teal-root);border-radius:999px"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span style="font-size:0.72rem;color:var(--slate)">Members</span>
+                    <span style="font-size:0.85rem;font-weight:700;color:var(--ink)">@totalMembers</span>
+                </div>
+                <div style="height:6px;background:var(--teal-mist);border-radius:999px;overflow:hidden">
+                    <div style="height:100%;width:@(totalMembers > 0 ? totalMembers * 100 / (totalHandlers + totalMembers) : 0)%;background:var(--teal-current);border-radius:999px"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid var(--stone)">
+                    <span style="font-size:0.72rem;color:var(--slate)">Active Cycles</span>
+                    <span style="font-size:0.85rem;font-weight:700;color:var(--teal-current)">@activeCycles</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span style="font-size:0.72rem;color:var(--slate)">Completed Cycles</span>
+                    <span style="font-size:0.85rem;font-weight:700;color:var(--slate)">@completedCycles</span>
+                </div>
+            </div>
+        </div>
+        <div >
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.82rem;color:var(--ink)">Payout Overview</p>
+            <div style="display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span style="font-size:0.72rem;color:var(--success-text);font-weight:600">Paid</span>
+                    <span style="font-size:0.85rem;font-weight:700;color:var(--ink)">@paidPayouts</span>
+                </div>
+                <div style="height:6px;background:var(--teal-mist);border-radius:999px;overflow:hidden">
+                    <div style="height:100%;width:@(allPayouts.Count > 0 ? paidPayouts * 100 / allPayouts.Count : 0)%;background:var(--success-text);border-radius:999px"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span style="font-size:0.72rem;color:var(--warning-text);font-weight:600">Pending</span>
+                    <span style="font-size:0.85rem;font-weight:700;color:var(--ink)">@pendingPayouts</span>
+                </div>
+                <div style="height:6px;background:var(--teal-mist);border-radius:999px;overflow:hidden">
+                    <div style="height:100%;width:@(allPayouts.Count > 0 ? pendingPayouts * 100 / allPayouts.Count : 0)%;background:var(--warning-text);border-radius:999px"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span style="font-size:0.72rem;color:var(--error-text);font-weight:600">Skipped</span>
+                    <span style="font-size:0.85rem;font-weight:700;color:var(--ink)">@skippedPayouts</span>
+                </div>
+                <div style="height:6px;background:var(--teal-mist);border-radius:999px;overflow:hidden">
+                    <div style="height:100%;width:@(allPayouts.Count > 0 ? skippedPayouts * 100 / allPayouts.Count : 0)%;background:var(--error-text);border-radius:999px"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+        <div >
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.82rem;color:var(--ink)">Cycle Performance by Frequency</p>
+            <div style="display:flex;flex-direction:column;gap:12px">
+                <div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.7rem;margin-bottom:4px">
+                        <span style="font-weight:600;color:var(--ink)">Weekly (@weeklyCycles cycles)</span>
+                        <span style="font-weight:700;color:var(--teal-current)">@weeklyCompletion% complete</span>
+                    </div>
+                    <div style="height:8px;background:var(--teal-mist);border-radius:999px;overflow:hidden">
+                        <div style="height:100%;width:@weeklyCompletion%;background:var(--teal-current);border-radius:999px"></div>
+                    </div>
+                </div>
+                <div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.7rem;margin-bottom:4px">
+                        <span style="font-weight:600;color:var(--ink)">Bi-Weekly (@biweeklyCycles cycles)</span>
+                        <span style="font-weight:700;color:var(--teal-deep)">@biweeklyCompletion% complete</span>
+                    </div>
+                    <div style="height:8px;background:var(--teal-mist);border-radius:999px;overflow:hidden">
+                        <div style="height:100%;width:@biweeklyCompletion%;background:var(--teal-deep);border-radius:999px"></div>
+                    </div>
+                </div>
+                <div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.7rem;margin-bottom:4px">
+                        <span style="font-weight:600;color:var(--ink)">Monthly (@monthlyCycles cycles)</span>
+                        <span style="font-weight:700;color:var(--teal-root)">@monthlyCompletion% complete</span>
+                    </div>
+                    <div style="height:8px;background:var(--teal-mist);border-radius:999px;overflow:hidden">
+                        <div style="height:100%;width:@monthlyCompletion%;background:var(--teal-root);border-radius:999px"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div >
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.82rem;color:var(--ink)">Contribution Collection</p>
+            <div style="display:flex;flex-direction:column;gap:12px">
+                <div style="display:flex;gap:16px">
+                    <div style="flex:1;text-align:center;padding:12px;background:var(--teal-mist);border-radius:12px">
+                        <p style="margin:0;font-size:1.2rem;font-weight:800;color:var(--success-text)">@paidContribs</p>
+                        <p style="margin:2px 0 0;font-size:0.62rem;color:var(--slate)">On Time</p>
+                    </div>
+                    <div style="flex:1;text-align:center;padding:12px;background:var(--teal-mist);border-radius:12px">
+                        <p style="margin:0;font-size:1.2rem;font-weight:800;color:var(--warning-text)">@lateContribs</p>
+                        <p style="margin:2px 0 0;font-size:0.62rem;color:var(--slate)">Late</p>
+                    </div>
+                    <div style="flex:1;text-align:center;padding:12px;background:var(--teal-mist);border-radius:12px">
+                        <p style="margin:0;font-size:1.2rem;font-weight:800;color:var(--slate)">@pendingContribs</p>
+                        <p style="margin:2px 0 0;font-size:0.62rem;color:var(--slate)">Pending</p>
+                    </div>
+                </div>
+                <div style="height:10px;background:var(--teal-mist);border-radius:999px;overflow:hidden;display:flex">
+                    <div style="height:100%;width:@(allContribs.Count > 0 ? paidContribs * 100 / allContribs.Count : 0)%;background:var(--success-text);border-radius:999px 0 0 999px"></div>
+                    <div style="height:100%;width:@(allContribs.Count > 0 ? lateContribs * 100 / allContribs.Count : 0)%;background:var(--warning-text)"></div>
+                    <div style="height:100%;width:@(allContribs.Count > 0 ? pendingContribs * 100 / allContribs.Count : 0)%;background:var(--slate);border-radius:0 999px 999px 0"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+        <div >
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.82rem;color:var(--ink)">Member Reliability Distribution</p>
+            <div style="display:flex;flex-direction:column;gap:8px">
+                <div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.7rem;margin-bottom:3px">
+                        <span style="color:var(--success-text);font-weight:600">High (80-100)</span>
+                        <span style="color:var(--ink);font-weight:700">@highReliability</span>
+                    </div>
+                    <div style="height:8px;background:var(--teal-mist);border-radius:999px;overflow:hidden">
+                        <div style="height:100%;width:@(Data.Members.Count > 0 ? highReliability * 100 / Data.Members.Count : 0)%;background:var(--success-text);border-radius:999px"></div>
+                    </div>
+                </div>
+                <div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.7rem;margin-bottom:3px">
+                        <span style="color:var(--warning-text);font-weight:600">Moderate (50-79)</span>
+                        <span style="color:var(--ink);font-weight:700">@moderateReliability</span>
+                    </div>
+                    <div style="height:8px;background:var(--teal-mist);border-radius:999px;overflow:hidden">
+                        <div style="height:100%;width:@(Data.Members.Count > 0 ? moderateReliability * 100 / Data.Members.Count : 0)%;background:var(--warning-text);border-radius:999px"></div>
+                    </div>
+                </div>
+                <div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.7rem;margin-bottom:3px">
+                        <span style="color:var(--error-text);font-weight:600">Low (0-49)</span>
+                        <span style="color:var(--ink);font-weight:700">@lowReliability</span>
+                    </div>
+                    <div style="height:8px;background:var(--teal-mist);border-radius:999px;overflow:hidden">
+                        <div style="height:100%;width:@(Data.Members.Count > 0 ? lowReliability * 100 / Data.Members.Count : 0)%;background:var(--error-text);border-radius:999px"></div>
+                    </div>
+                </div>
+                <div style="margin-top:4px;padding-top:8px;border-top:1px solid var(--stone);display:flex;justify-content:space-between;font-size:0.7rem">
+                    <span style="color:var(--slate)">Average Score</span>
+                    <span style="font-weight:800;color:var(--ink)">@avgReliability.ToString("N1")%</span>
+                </div>
+            </div>
+        </div>
+        <div >
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.82rem;color:var(--ink)">Subscription Revenue Summary</p>
+            <div style="display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;gap:12px">
+                    <div style="flex:1;text-align:center;padding:10px;background:var(--teal-mist);border-radius:10px">
+                        <p style="margin:0;font-size:1rem;font-weight:800;color:var(--success-text)">@activeSubs</p>
+                        <p style="margin:2px 0 0;font-size:0.6rem;color:var(--slate)">Active</p>
+                    </div>
+                    <div style="flex:1;text-align:center;padding:10px;background:var(--teal-mist);border-radius:10px">
+                        <p style="margin:0;font-size:1rem;font-weight:800;color:var(--warning-text)">@trialingSubs</p>
+                        <p style="margin:2px 0 0;font-size:0.6rem;color:var(--slate)">Trialing</p>
+                    </div>
+                    <div style="flex:1;text-align:center;padding:10px;background:var(--teal-mist);border-radius:10px">
+                        <p style="margin:0;font-size:1rem;font-weight:800;color:var(--error-text)">@cancelledSubs</p>
+                        <p style="margin:2px 0 0;font-size:0.6rem;color:var(--slate)">Cancelled</p>
+                    </div>
+                    <div style="flex:1;text-align:center;padding:10px;background:var(--teal-mist);border-radius:10px">
+                        <p style="margin:0;font-size:1rem;font-weight:800;color:var(--slate)">@expiredSubs</p>
+                        <p style="margin:2px 0 0;font-size:0.6rem;color:var(--slate)">Expired</p>
+                    </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;padding:10px;background:var(--surface);border-radius:10px">
+                    <span style="font-size:0.72rem;color:var(--slate)">Monthly Recurring Revenue (MRR)</span>
+                    <span style="font-size:0.85rem;font-weight:800;color:var(--teal-current)">@mrr.ToString("N0")</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:0.7rem">
+                    <span style="color:var(--slate)">Churn Rate</span>
+                    <span style="font-weight:700;color:var(--error-text)">@(subscriptions.Count > 0 ? cancelledSubs * 100 / subscriptions.Count : 0)%</span>
+                </div>
+                <div style="height:6px;background:var(--teal-mist);border-radius:999px;overflow:hidden;display:flex">
+                    <div style="height:100%;width:@(subscriptions.Count > 0 ? activeSubs * 100 / subscriptions.Count : 0)%;background:var(--success-text);border-radius:999px 0 0 999px"></div>
+                    <div style="height:100%;width:@(subscriptions.Count > 0 ? trialingSubs * 100 / subscriptions.Count : 0)%;background:var(--warning-text)"></div>
+                    <div style="height:100%;width:@(subscriptions.Count > 0 ? cancelledSubs * 100 / subscriptions.Count : 0)%;background:var(--error-text)"></div>
+                    <div style="height:100%;width:@(subscriptions.Count > 0 ? expiredSubs * 100 / subscriptions.Count : 0)%;background:var(--slate);border-radius:0 999px 999px 0"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+        <div >
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.82rem;color:var(--ink)">Top Handlers by Funds Pooled</p>
+            <div style="display:flex;flex-direction:column;gap:8px">
+                @for (var i = 0; i < topHandlers.Count; i++)
+                {
+                    var h = topHandlers[i];
+                    <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--surface);border-radius:10px">
+                        <span style="width:20px;font-weight:800;font-size:0.75rem;color:var(--slate);text-align:center">#@(i + 1)</span>
+                        <div style="width:32px;height:32px;border-radius:10px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.8rem;color:var(--teal-current);flex-shrink:0">
+                            @h.FullName[0]
+                        </div>
+                        <div style="flex:1;min-width:0">
+                            <p style="margin:0;font-size:0.75rem;font-weight:600;color:var(--ink)">@h.FullName</p>
+                            <p style="margin:0;font-size:0.6rem;color:var(--slate)">@h.TotalMembers members · @h.ActiveCycles active</p>
+                        </div>
+                        <span style="font-weight:800;font-size:0.85rem;color:var(--coral-ember)">@h.TotalFundsPooled.ToString("N0")</span>
+                    </div>
+                }
+            </div>
+        </div>
+        <div >
+            <p style="margin:0 0 12px;font-weight:700;font-size:0.82rem;color:var(--ink)">Top Members by Reliability</p>
+            <div style="display:flex;flex-direction:column;gap:8px">
+                @for (var i = 0; i < topMembers.Count; i++)
+                {
+                    var m = topMembers[i];
+                    <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--surface);border-radius:10px">
+                        <span style="width:20px;font-weight:800;font-size:0.75rem;color:var(--slate);text-align:center">#@(i + 1)</span>
+                        <div style="width:32px;height:32px;border-radius:10px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.8rem;color:var(--teal-current);flex-shrink:0">
+                            @m.FullName[0]
+                        </div>
+                        <div style="flex:1;min-width:0">
+                            <p style="margin:0;font-size:0.75rem;font-weight:600;color:var(--ink)">@m.FullName</p>
+                            <p style="margin:0;font-size:0.6rem;color:var(--slate)">@m.Occupation</p>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:6px">
+                            <span style="font-size:0.6rem;padding:2px 8px;border-radius:999px;font-weight:600;color:white;background:@(m.ReliabilityScore >= 80 ? "var(--success-text)" : m.ReliabilityScore >= 50 ? "var(--warning-text)" : "var(--error-text)")">@m.ReliabilityScore</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div >
+        <p style="margin:0 0 8px;font-weight:700;font-size:0.82rem;color:var(--ink)">Quick Stats</p>
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;font-size:0.7rem">
+            <div style="text-align:center;padding:10px;background:var(--surface);border-radius:10px">
+                <p style="margin:0;font-weight:800;font-size:0.9rem;color:var(--teal-current)">@totalCycles</p>
+                <p style="margin:2px 0 0;color:var(--slate)">Total Cycles</p>
+            </div>
+            <div style="text-align:center;padding:10px;background:var(--surface);border-radius:10px">
+                <p style="margin:0;font-weight:800;font-size:0.9rem;color:var(--teal-current)">@(completedCycles * 100 / (totalCycles > 0 ? totalCycles : 1))%</p>
+                <p style="margin:2px 0 0;color:var(--slate)">Completion Rate</p>
+            </div>
+            <div style="text-align:center;padding:10px;background:var(--surface);border-radius:10px">
+                <p style="margin:0;font-weight:800;font-size:0.9rem;color:var(--teal-current)">@totalAlerts</p>
+                <p style="margin:2px 0 0;color:var(--slate)">Alerts Sent</p>
+            </div>
+            <div style="text-align:center;padding:10px;background:var(--surface);border-radius:10px">
+                <p style="margin:0;font-weight:800;font-size:0.9rem;color:var(--teal-current)">@resolvedAlerts</p>
+                <p style="margin:2px 0 0;color:var(--slate)">Alerts Resolved</p>
+            </div>
+            <div style="text-align:center;padding:10px;background:var(--surface);border-radius:10px">
+                <p style="margin:0;font-weight:800;font-size:0.9rem;color:var(--teal-current)">@subscriptions.Count</p>
+                <p style="margin:2px 0 0;color:var(--slate)">Total Subscriptions</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    string _range = "0";
+
+    List<(string Label, decimal Value)> MonthlyRevenue
+    {
+        get
+        {
+            var subs = Data.UserSubscriptions.ToList();
+            var months = new List<(string Label, decimal Value)>();
+            for (var i = 5; i >= 0; i--)
+            {
+                var m = DateTime.Now.AddMonths(-i);
+                var label = m.ToString("MMM");
+                months.Add((label, subs.Where(s => s.StartDate.Month == m.Month && s.StartDate.Year == m.Year).Sum(s => s.Price)));
+            }
+            return months;
+        }
+    }
+
+    async Task ExportCsv()
+    {
+        var lines = new List<string>
+        {
+            "Metric,Value",
+            $"Total Funds Pooled,{Data.Cycles.Sum(c => c.ContributionAmount * c.MemberCount)}",
+            $"Total Handlers,{Data.Handlers.Count}",
+            $"Total Members,{Data.Members.Count}",
+            $"Active Cycles,{Data.Cycles.Count(c => c.Status == "active")}",
+            $"Completed Cycles,{Data.Cycles.Count(c => c.Status == "completed")}",
+            $"Collection Rate (%),{(Data.Contributions.Count > 0 ? Data.Contributions.Count(c => c.Status == "paid") * 100 / Data.Contributions.Count : 0)}",
+            $"Average Reliability (%),{Data.Members.Average(m => m.ReliabilityScore).ToString("N1")}",
+            $"Verification Rate (%),{(Data.Members.Count > 0 ? (double)Data.Members.Count(m => m.IsVerified) / Data.Members.Count * 100 : 0).ToString("N0")}",
+            $"MRR,{Data.UserSubscriptions.Where(s => s.Status == "active" || s.Status == "trialing").Sum(s => s.Price)}",
+            $"Active Subscriptions,{Data.UserSubscriptions.Count(s => s.Status == "active")}",
+            $"Trialing Subscriptions,{Data.UserSubscriptions.Count(s => s.Status == "trialing")}",
+            $"Cancelled Subscriptions,{Data.UserSubscriptions.Count(s => s.Status == "cancelled")}",
+            $"Expired Subscriptions,{Data.UserSubscriptions.Count(s => s.Status == "expired")}",
+            $"Behavioral Alerts,{Data.BehavioralAlerts.Count}",
+            $"Resolved Alerts,{Data.BehavioralAlerts.Count(a => a.RespondedAt != null)}",
+            $"Paid Payouts,{Data.PayoutOrders.Count(p => p.Status == "paid")}",
+            $"Pending Payouts,{Data.PayoutOrders.Count(p => p.Status == "pending")}",
+            $"Skipped Payouts,{Data.PayoutOrders.Count(p => p.Status == "skipped")}",
+        };
+        var csv = string.Join(Environment.NewLine, lines);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(csv);
+        var base64 = Convert.ToBase64String(bytes);
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", csv);
+        await JS.InvokeVoidAsync("alert", "Report data copied to clipboard. Paste into a spreadsheet to save as CSV.");
+    }
+}

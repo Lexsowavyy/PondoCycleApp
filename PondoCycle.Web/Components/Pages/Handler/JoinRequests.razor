@@ -25,6 +25,7 @@
 
     @foreach (var r in JRS.GetAll())
     {
+        var mem = Data.Members.FirstOrDefault(m => m.Id == r.CustomerId);
         <div class="card-white" style="padding:16px">
             <div class="flex items-center" style="gap:12px;margin-bottom:@(r.Status == "pending" ? "12px" : "0")">
                 <div style="width:44px;height:44px;border-radius:12px;background:var(--teal-mist);display:flex;align-items:center;justify-content:center;color:var(--teal-deep);font-weight:700;font-size:1rem;flex-shrink:0">
@@ -48,6 +49,55 @@
                     </button>
                 </div>
             }
+            <div style="margin-top:10px">
+                <button @onclick="@(() => _expandedId = _expandedId == r.Id ? null : r.Id)" style="background:none;border:none;padding:0;cursor:pointer;font-family:Poppins;font-size:0.72rem;color:var(--teal-current);font-weight:600;display:flex;align-items:center;gap:4px">
+                    <span class="material-icons-outlined" style="font-size:16px">@(_expandedId == r.Id ? "expand_less" : "expand_more")</span>
+                    @(_expandedId == r.Id ? "Hide Details" : "View Verification Details")
+                </button>
+            </div>
+            @if (_expandedId == r.Id && mem != null)
+            {
+                <div style="margin-top:8px;padding:12px;background:var(--teal-mist);border-radius:12px;display:flex;flex-direction:column;gap:6px">
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="font-size:0.65rem;color:var(--slate)">ID Type</span>
+                        <span style="font-size:0.75rem;font-weight:600;color:var(--ink)">@(string.IsNullOrEmpty(mem.IdType) ? r.IdType : mem.IdType)</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="font-size:0.65rem;color:var(--slate)">ID Number</span>
+                        <span style="font-size:0.75rem;font-weight:600;color:var(--ink)">@mem.IdNumber</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="font-size:0.65rem;color:var(--slate)">Occupation</span>
+                        <span style="font-size:0.75rem;font-weight:600;color:var(--ink)">@(!string.IsNullOrEmpty(mem.Occupation) ? mem.Occupation : r.Employment)</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="font-size:0.65rem;color:var(--slate)">Monthly Income</span>
+                        <span style="font-size:0.75rem;font-weight:600;color:var(--ink)">₱@(string.IsNullOrEmpty(mem.MonthlyIncome) ? r.Income.ToString("N2") : mem.MonthlyIncome)</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="font-size:0.65rem;color:var(--slate)">Purpose</span>
+                        <span style="font-size:0.75rem;font-weight:600;color:var(--ink)">@(!string.IsNullOrEmpty(mem.Purpose) ? mem.Purpose : r.Purpose)</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between">
+                        <span style="font-size:0.65rem;color:var(--slate)">Location</span>
+                        <span style="font-size:0.75rem;font-weight:600;color:var(--ink)">@(string.IsNullOrEmpty(mem.Location) ? "—" : mem.Location)</span>
+                    </div>
+                    @if (!string.IsNullOrEmpty(mem.FacebookUrl))
+                    {
+                        <div style="display:flex;justify-content:space-between">
+                            <span style="font-size:0.65rem;color:var(--slate)">Facebook</span>
+                            <span style="font-size:0.75rem;font-weight:600;color:var(--ink)">@mem.FacebookUrl</span>
+                        </div>
+                    }
+                    @if (!string.IsNullOrEmpty(mem.EmergencyContactName))
+                    {
+                        <div style="display:flex;justify-content:space-between">
+                            <span style="font-size:0.65rem;color:var(--slate)">Emergency Contact</span>
+                            <span style="font-size:0.75rem;font-weight:600;color:var(--ink)">@mem.EmergencyContactName (@mem.EmergencyContactRelation) · @mem.EmergencyContactPhone</span>
+                        </div>
+                    }
+                </div>
+            }
         </div>
     }
 </div>
@@ -55,6 +105,8 @@
 @code {
     [Inject] protected JoinRequestService JRS { get; set; } = default!;
     [Inject] protected MockDataService Data { get; set; } = default!;
+
+    string? _expandedId;
 
     protected override void OnInitialized()
     {

@@ -1,0 +1,244 @@
+@page "/member/cycle/{Id}"
+@layout MemberLayout
+@using PondoCycle.Services.Models
+@inject AuthService Auth
+
+@{
+    if (_cycle == null) { <p style="padding:20px;color:var(--slate)">Loading...</p> return; }
+}
+
+@{
+    var memberId = !string.IsNullOrEmpty(Auth.CurrentMemberId) ? Auth.CurrentMemberId : "m1";
+    var member = Data.Members.FirstOrDefault(m => m.Id == memberId);
+
+    var cycleContribs = Data.Contributions.Where(c => c.CycleId == Id && c.MemberId == memberId).OrderBy(c => c.Round).ToList();
+    var paid = cycleContribs.Count(c => c.Status == "paid");
+    var pending = cycleContribs.Count(c => c.Status == "pending");
+    var late = cycleContribs.Count(c => c.Status == "late");
+    var payoutQueue = Data.GetPayoutQueue(Id);
+    var myPayout = payoutQueue.FirstOrDefault(p => p.MemberId == memberId);
+    var nextPayout = payoutQueue.FirstOrDefault(p => p.Status == "pending");
+    var paidPayouts = payoutQueue.Where(p => p.Status == "paid").ToList();
+    var remainingPayouts = payoutQueue.Where(p => p.Status == "pending").ToList();
+    var totalFund = _cycle.ContributionAmount * _cycle.MemberCount;
+    var totalPaidHere = cycleContribs.Where(c => c.Status == "paid").Sum(c => c.Amount);
+    var nextDueDate = cycleContribs.Where(c => c.Status == "pending" || c.Status == "late").OrderBy(c => c.DueDate).FirstOrDefault()?.DueDate;
+}
+
+<div class="page-header">
+    <div style="display:flex;align-items:center;gap:12px">
+        <button @onclick="@(() => Nav.NavigateTo("/member/cycle"))" style="background:none;border:none;cursor:pointer;padding:4px">
+            <span class="material-icons-outlined" style="font-size:1.3rem;color:var(--teal-root)">arrow_back</span>
+        </button>
+        <div>
+            <p class="breadcrumb" style="margin:0">My Cycles</p>
+            <h1 class="page-title" style="margin:0">@_cycle.Name</h1>
+        </div>
+    </div>
+    <div class="header-actions">
+        <span class="@(_cycle.Status == "active" ? "status-paid" : _cycle.Status == "completed" ? "status-pending" : "status-late")">@_cycle.Status</span>
+    </div>
+</div>
+
+<div class="page-body" style="display:flex;flex-direction:column;gap:16px">
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:14px 18px">
+            <div style="display:flex;align-items:center;gap:10px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:26px">payments</span>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Contribution</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink)">@_cycle.ContributionAmount.ToString("N0")</p>
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:14px 18px">
+            <div style="display:flex;align-items:center;gap:10px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:26px">account_balance</span>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Total Fund</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink)">@totalFund.ToString("N0")</p>
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:14px 18px">
+            <div style="display:flex;align-items:center;gap:10px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:26px">people</span>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Members</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--ink)">@_cycle.MemberCount</p>
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:14px 18px">
+            <div style="display:flex;align-items:center;gap:10px">
+                <span class="material-icons-outlined" style="color:var(--teal-deep);font-size:26px">receipt_long</span>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">My Total Paid</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--teal-deep)">@totalPaidHere.ToString("N0")</p>
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:14px 18px">
+            <div style="display:flex;align-items:center;gap:10px">
+                <span class="material-icons-outlined" style="color:var(--success-text);font-size:24px">check_circle</span>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Paid</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--success-text)">@paid</p>
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:14px 18px">
+            <div style="display:flex;align-items:center;gap:10px">
+                <span class="material-icons-outlined" style="color:var(--warning-text);font-size:24px">schedule</span>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Pending</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--warning-text)">@pending</p>
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:14px 18px">
+            <div style="display:flex;align-items:center;gap:10px">
+                <span class="material-icons-outlined" style="color:var(--error-text);font-size:24px">warning</span>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Late</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--error-text)">@late</p>
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:16px;padding:14px 18px">
+            <div style="display:flex;align-items:center;gap:10px">
+                <span class="material-icons-outlined" style="color:var(--teal-current);font-size:24px">trending_up</span>
+                <div>
+                    <p style="margin:0;font-size:0.6rem;color:var(--slate);font-weight:500">Next Payout</p>
+                    <p style="margin:0;font-size:1rem;font-weight:800;color:var(--teal-deep)">@(myPayout != null ? "Round " + myPayout.Round : "—")</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card-white" style="padding:16px 20px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <p style="margin:0;font-size:0.75rem;font-weight:600;color:var(--slate)">Round @_cycle.CurrentRound of @_cycle.TotalRounds</p>
+            <p style="margin:0;font-size:0.7rem;font-weight:600;color:var(--teal-current)">
+                @_cycle.StartDate.ToString("MMM d") — @(_cycle.EndDate?.ToString("MMM d, yyyy") ?? "ongoing")
+            </p>
+        </div>
+        <div style="height:8px;background:var(--teal-mist);border-radius:999px;overflow:hidden">
+            <div style="width:@((double)_cycle.CurrentRound / _cycle.TotalRounds * 100)%;height:100%;background:var(--teal-current);border-radius:999px"></div>
+        </div>
+        @if (nextDueDate.HasValue)
+        {
+            <div style="display:flex;justify-content:flex-end;margin-top:8px">
+                <span style="font-size:0.6rem;color:var(--slate);background:var(--teal-mist);padding:2px 10px;border-radius:999px;font-weight:500">Next due: @nextDueDate.Value.ToString("MMM d, yyyy")</span>
+            </div>
+        }
+    </div>
+
+    @if (payoutQueue.Count > 0)
+    {
+        <div class="card-white" style="padding:16px 20px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+                <p style="margin:0;font-size:0.85rem;font-weight:700;color:var(--teal-root)">Payout Order</p>
+                <span style="font-size:0.65rem;color:var(--slate)">@paidPayouts.Count paid · @remainingPayouts.Count remaining</span>
+            </div>
+
+            @foreach (var po in payoutQueue.OrderBy(p => p.OrderIndex))
+            {
+                var isMe = po.MemberId == memberId;
+                var isPaid = po.Status == "paid";
+                var isNext = po.Id == nextPayout?.Id;
+                <div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--stone);@(po == payoutQueue.OrderBy(p => p.OrderIndex).Last() ? "border-bottom:none;padding-bottom:0" : "")">
+                    <div style="width:28px;height:28px;border-radius:50%;background:@(isPaid ? "var(--success-text)" : isMe ? "var(--coral-ember)" : isNext ? "var(--teal-current)" : "var(--teal-mist)");display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                        @if (isPaid) { <span class="material-icons-outlined" style="font-size:12px;color:white">check</span> }
+                        else { <span style="font-weight:700;font-size:0.7rem;color:@(isMe || isNext ? "white" : "var(--teal-deep)")">@po.OrderIndex</span> }
+                    </div>
+                    <div style="flex:1">
+                        <p style="margin:0;font-weight:600;font-size:0.75rem;color:var(--ink)">
+                            @po.MemberName
+                            @if (isMe) { <span style="font-size:0.5rem;background:var(--coral-ember);color:white;padding:1px 6px;border-radius:999px;margin-left:4px">YOU</span> }
+                            @if (isNext) { <span class="status-paid" style="font-size:0.5rem;margin-left:4px">NEXT</span> }
+                            @if (isPaid) { <span class="status-paid" style="font-size:0.5rem;margin-left:4px">PAID</span> }
+                        </p>
+                        <p style="margin:2px 0 0;font-size:0.55rem;color:var(--slate)">
+                            Round @po.Round · @po.AssignmentMethod
+                            @if (po.PaidAt.HasValue) { <span>· @po.PaidAt.Value.ToString("MMM d")</span> }
+                        </p>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <div class="card-white" style="padding:16px 20px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+            <p style="margin:0;font-size:0.85rem;font-weight:700;color:var(--teal-root)">My Contributions</p>
+            <button class="btn-primary" style="padding:6px 14px;font-size:0.7rem" @onclick="@(() => Nav.NavigateTo("/member/payments"))">+ New Payment</button>
+        </div>
+
+        @if (cycleContribs.Count > 0)
+        {
+            @foreach (var c in cycleContribs.OrderByDescending(x => x.Round))
+            {
+                <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--teal-mist);border-radius:12px;margin-bottom:6px">
+                    <span class="material-icons-outlined" style="color:@(c.Status == "paid" ? "var(--success-text)" : c.Status == "pending" ? "var(--warning-text)" : "var(--error-text)");font-size:1.1rem">@(c.Status == "paid" ? "check_circle" : c.Status == "pending" ? "schedule" : "warning")</span>
+                    <div style="flex:1">
+                        <p style="margin:0;font-weight:600;font-size:0.75rem;color:var(--ink)">Round @c.Round</p>
+                        <p style="margin:1px 0 0;font-size:0.55rem;color:var(--slate)">
+                            Due @c.DueDate.ToString("MMM d, yyyy")
+                            @if (c.PaidAt.HasValue) { <span>· Paid @c.PaidAt.Value.ToString("MMM d, h:mm tt")</span> }
+                            @if (!string.IsNullOrEmpty(c.PaymentMethod)) { <span>· @c.PaymentMethod</span> }
+                        </p>
+                    </div>
+                    <div style="text-align:right">
+                        <p style="margin:0;font-weight:700;font-size:0.8rem;color:var(--ink)">@c.Amount.ToString("N0")</p>
+                        <span class="@(c.Status == "paid" ? "status-paid" : c.Status == "pending" ? "status-pending" : "status-late")" style="font-size:0.5rem">@c.Status</span>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div style="text-align:center;padding:20px">
+                <span class="material-icons-outlined" style="font-size:2rem;color:var(--teal-foam)">payments</span>
+                <p style="color:var(--slate);font-size:0.85rem;margin:8px 0">No contributions yet</p>
+            </div>
+        }
+    </div>
+
+    <div class="card-white" style="padding:16px 20px">
+        <p style="margin:0 0 12px;font-size:0.85rem;font-weight:700;color:var(--teal-root)">Cycle Info</p>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:16px">
+            <div>
+                <p style="margin:0;font-size:0.65rem;color:var(--slate);font-weight:600">HANDLER</p>
+                <p style="margin:2px 0 0;font-size:0.8rem;font-weight:600;color:var(--ink)">@_cycle.HandlerName</p>
+            </div>
+            <div>
+                <p style="margin:0;font-size:0.65rem;color:var(--slate);font-weight:600">FREQUENCY</p>
+                <p style="margin:2px 0 0;font-size:0.8rem;font-weight:600;color:var(--ink)">@_cycle.Frequency</p>
+            </div>
+            <div>
+                <p style="margin:0;font-size:0.65rem;color:var(--slate);font-weight:600">PAYOUT METHOD</p>
+                <p style="margin:2px 0 0;font-size:0.8rem;font-weight:600;color:var(--ink)">@_cycle.PayoutMethod</p>
+            </div>
+            <div>
+                <p style="margin:0;font-size:0.65rem;color:var(--slate);font-weight:600">START DATE</p>
+                <p style="margin:2px 0 0;font-size:0.8rem;font-weight:600;color:var(--ink)">@_cycle.StartDate.ToString("MMM d, yyyy")</p>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [Inject] protected MockDataService Data { get; set; } = default!;
+    [Inject] protected NavigationManager Nav { get; set; } = default!;
+
+    private Cycle? _cycle;
+
+    protected override void OnInitialized()
+    {
+        _cycle = Data.Cycles.FirstOrDefault(c => c.Id == Id);
+    }
+}

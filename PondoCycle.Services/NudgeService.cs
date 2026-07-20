@@ -5,14 +5,10 @@ namespace PondoCycle.Services;
 public class NudgeService
 {
     private readonly MockDataService _data;
-    private readonly RiskAnalysisService _risk;
-    private readonly WellnessService _wellness;
 
-    public NudgeService(MockDataService data, RiskAnalysisService risk, WellnessService wellness)
+    public NudgeService(MockDataService data)
     {
         _data = data;
-        _risk = risk;
-        _wellness = wellness;
     }
 
     public List<NudgeTrigger> GetNudgeTriggers()
@@ -21,10 +17,8 @@ public class NudgeService
         {
             new() { Condition = "Member is consistently late (\u22652x)", ModuleId = "lm7", ModuleTitle = "Budgeting 101: Making Room for Your Paluwagan", Description = "You've had multiple late payments. This micro-lesson can help you budget for your contributions.", Icon = "account_balance_wallet" },
             new() { Condition = "Member received payout, next contribution delayed", ModuleId = "lm8", ModuleTitle = "After the Payout: How to Stay on Track", Description = "You received a payout but your next payment is delayed. This module helps you stay consistent.", Icon = "trending_up" },
-            new() { Condition = "Member's wellness score drops", ModuleId = "lm9", ModuleTitle = "Understanding Your Financial Health Score", Description = "Your wellness score has dropped. Understand what it means and how to improve it.", Icon = "monitor_heart" },
             new() { Condition = "Member nearing end of queue (last 2 slots)", ModuleId = "lm10", ModuleTitle = "What to Do with Your Paluwagan Payout", Description = "You're near the front of the payout queue! Get tips on using your payout wisely.", Icon = "celebration" },
             new() { Condition = "First-time member onboarding", ModuleId = "lm11", ModuleTitle = "Paluwagan 101: Your Rights and Responsibilities", Description = "Welcome! Learn your rights as a member and your responsibility to the group.", Icon = "gavel" },
-            new() { Condition = "High-risk score reached", ModuleId = "lm12", ModuleTitle = "Red Flags: How to Avoid Being a Default Risk", Description = "Your risk score is high. Learn how to spot warning signs and protect your standing.", Icon = "flag" },
         };
     }
 
@@ -36,14 +30,12 @@ public class NudgeService
         var newNudges = new List<Nudge>();
         var existing = _data.Nudges.Where(n => n.MemberId == memberId).ToList();
 
-        // 1. Consistently late (\u22652 late contributions)
         var lateCount = _data.Contributions.Count(c => c.MemberId == memberId && c.Status == "late");
         if (lateCount >= 2 && !existing.Any(n => n.ModuleId == "lm7" && !n.IsCompleted))
         {
             newNudges.Add(CreateNudge(memberId, "lm7", "Member is consistently late (\u22652x)", "Budgeting 101: Making Room for Your Paluwagan", "account_balance_wallet", "You've had multiple late payments. This micro-lesson can help you budget for your contributions."));
         }
 
-        // 2. Received payout, next contribution delayed
         var paidPayouts = _data.PayoutOrders.Where(p => p.MemberId == memberId && p.Status == "paid").ToList();
         foreach (var payout in paidPayouts)
         {
@@ -57,14 +49,6 @@ public class NudgeService
             }
         }
 
-        // 3. Wellness score dropped (compute and compare with previous - simulate with low score)
-        var wellness = _wellness.ComputeWellness(memberId);
-        if (wellness.OverallWellness < 40 && !existing.Any(n => n.ModuleId == "lm9" && !n.IsCompleted))
-        {
-            newNudges.Add(CreateNudge(memberId, "lm9", "Member's wellness score drops", "Understanding Your Financial Health Score", "monitor_heart", "Your wellness score has dropped. Understand what it means and how to improve it."));
-        }
-
-        // 4. Nearing end of queue (last 2 slots)
         var pendingPayouts = _data.PayoutOrders
             .Where(p => p.MemberId == memberId && p.Status == "pending")
             .OrderBy(p => p.OrderIndex)
@@ -83,18 +67,10 @@ public class NudgeService
             }
         }
 
-        // 5. First-time member (onboarding - within 30 days of creation)
         var daysSinceCreated = (DateTime.Now - member.CreatedAt).TotalDays;
         if (daysSinceCreated <= 30 && !existing.Any(n => n.ModuleId == "lm11"))
         {
             newNudges.Add(CreateNudge(memberId, "lm11", "First-time member onboarding", "Paluwagan 101: Your Rights and Responsibilities", "gavel", "Welcome! Learn your rights as a member and your responsibility to the group."));
-        }
-
-        // 6. High-risk score reached
-        var profile = _risk.ComputeProfile(memberId);
-        if (profile.OverallRiskScore >= 70 && !existing.Any(n => n.ModuleId == "lm12" && !n.IsCompleted))
-        {
-            newNudges.Add(CreateNudge(memberId, "lm12", "High-risk score reached", "Red Flags: How to Avoid Being a Default Risk", "flag", "Your risk score is high. Learn how to spot warning signs and protect your standing."));
         }
 
         if (newNudges.Any())
@@ -136,7 +112,6 @@ public class NudgeService
             nudge.IsRead = true;
             nudge.CompletedAt = DateTime.Now;
 
-            // Also mark the corresponding module as completed
             if (!string.IsNullOrEmpty(nudge.ModuleId) && !string.IsNullOrEmpty(nudge.MemberId))
             {
                 var existing = _data.MemberModuleProgress

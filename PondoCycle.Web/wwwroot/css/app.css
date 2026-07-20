@@ -72,8 +72,8 @@ html, body {
   height: 40px;
   border-radius: 12px;
   border: none;
-  background: var(--teal-root);
-  color: white;
+  background: rgba(4, 52, 44, 0.08);
+  color: var(--teal-root);
   cursor: pointer;
   align-items: center;
   justify-content: center;
@@ -258,7 +258,7 @@ html, body {
   flex: 1;
   height: 100vh;
   overflow-y: auto;
-  background: #FFFFFF;
+  background: #F8F8F8;
 }
 
 .pc-content {
@@ -336,7 +336,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  background: #F5F5F5;
+  background: #F8F8F8;
 }
 
 .card-white {
@@ -586,7 +586,8 @@ html, body {
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
 .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 20px; }
-.grid-dashboard-charts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+.grid-top { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.grid-dashboard-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .grid-trend-payout { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items: stretch; }
 .grid-dashboard-bottom { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
 .grid-groups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
@@ -1186,7 +1187,7 @@ html, body {
   }
 
   .grid-4, .grid-3 { grid-template-columns: 1fr 1fr !important; gap: 12px !important; }
-  .grid-2, .grid-dashboard-charts, .grid-dashboard-bottom, .grid-groups { grid-template-columns: 1fr !important; gap: 12px !important; }
+  .grid-top, .grid-2, .grid-dashboard-charts, .grid-dashboard-bottom, .grid-groups { grid-template-columns: 1fr !important; gap: 12px !important; }
   .grid-trend-payout { grid-template-columns: 1fr !important; gap: 12px !important; }
   .grid-profile { grid-template-columns: 1fr !important; gap: 12px !important; }
 
@@ -1213,7 +1214,163 @@ html, body {
   }
 }
 
+@media (max-width: 1024px) {
+  html, body { font-size: 15px; }
+
+  .grid-4 { grid-template-columns: 1fr 1fr !important; gap: 14px !important; }
+  .grid-groups { grid-template-columns: repeat(2, 1fr) !important; gap: 14px !important; }
+  .grid-dashboard-charts { grid-template-columns: 1fr !important; gap: 14px !important; }
+
+  .notif-panel {
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .sidebar-toggle {
+    display: flex;
+  }
+
+  .sidebar-overlay.active {
+    display: block;
+  }
+
+  .pc-sidebar {
+    transform: translateX(-100%);
+  }
+
+  .pc-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .pc-main {
+    margin-left: 0 !important;
+  }
+
+  .page-header {
+    padding: 20px 16px 0 !important;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .page-header .page-title {
+    font-size: 1.3rem !important;
+  }
+
+  .page-body {
+    padding: 16px !important;
+  }
+
+  .grid-4, .grid-3 { grid-template-columns: 1fr 1fr !important; gap: 12px !important; }
+  .grid-top, .grid-2, .grid-dashboard-charts, .grid-dashboard-bottom { grid-template-columns: 1fr !important; gap: 12px !important; }
+  .grid-trend-payout { grid-template-columns: 1fr !important; gap: 12px !important; }
+  .grid-profile { grid-template-columns: 1fr !important; gap: 12px !important; }
+  .grid-groups { grid-template-columns: 1fr !important; gap: 12px !important; }
+  .grid-cycles { grid-template-columns: 1fr !important; gap: 12px !important; }
+
+  .slide-panel {
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: calc(100vh - 60px) !important;
+  }
+
+  .card-white, .card-dark, .card-deep, .card-mist {
+    padding: 16px !important;
+  }
+
+  .header-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .header-actions .btn-coral,
+  .header-actions .btn-header {
+    padding: 8px 14px !important;
+    font-size: 0.72rem !important;
+    min-width: unset !important;
+  }
+
+  /* Responsive stat cards using inline style */
+  div[style*="repeat(auto-fill,minmax(160px,1fr))"],
+  div[style*="repeat(auto-fill, minmax(160px,1fr))"],
+  div[style*="repeat(auto-fill,minmax(140px,1fr))"],
+  div[style*="repeat(auto-fill, minmax(140px,1fr))"],
+  div[style*="repeat(3,1fr)"],
+  div[style*="repeat(3, 1fr)"] {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 10px !important;
+  }
+
+  /* Table horizontal scroll */
+  div[style*="max-height:400px"] {
+    max-height: none !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  div[style*="max-height:400px"] table {
+    min-width: 700px !important;
+  }
+
+  /* Responsive inline filter bar */
+  div[style*="margin-bottom:16px"][style*="padding:12px 16px"] {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+
+  div[style*="margin-bottom:16px"][style*="padding:12px 16px"] > div {
+    width: 100% !important;
+    max-width: unset !important;
+    flex: 1 !important;
+  }
+
+  /* Funds & payout card */
+  .funds-card, .payout-card {
+    min-height: unset !important;
+  }
+
+  .funds-card .funds-amount,
+  .payout-card .payout-amount {
+    font-size: 1.4rem !important;
+  }
+
+  .payout-card .payout-date {
+    font-size: 0.58rem !important;
+  }
+
+  /* Stat value text */
+  .stat-value {
+    font-size: 1.2rem !important;
+  }
+
+  .stat-card-inline .stat-num {
+    font-size: 1.3rem !important;
+  }
+
+  .stat-card {
+    padding: 14px !important;
+  }
+
+  .card-success-rate .rate-value {
+    font-size: 2rem !important;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 10px 12px !important;
+    font-size: 0.7rem !important;
+  }
+
+  .table-progress {
+    width: 60px !important;
+  }
+}
+
 @media (max-width: 480px) {
+  html, body { font-size: 14px; }
+
   .grid-4, .grid-3 { grid-template-columns: 1fr !important; gap: 10px !important; }
 
   .page-header .page-title {
@@ -1221,4 +1378,107 @@ html, body {
   }
 
   .pc-content .grid-2 { grid-template-columns: 1fr !important; }
+
+  .page-body {
+    gap: 14px !important;
+  }
+
+  /* Stat cards inline grid -> stack */
+  div[style*="repeat(auto-fill,minmax(160px,1fr))"],
+  div[style*="repeat(auto-fill, minmax(160px,1fr))"],
+  div[style*="repeat(auto-fill,minmax(140px,1fr))"],
+  div[style*="repeat(auto-fill, minmax(140px,1fr))"],
+  div[style*="repeat(3,1fr)"],
+  div[style*="repeat(3, 1fr)"] {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+  }
+
+  /* 4-card grids on 480px */
+  .grid-4 { grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+
+  .funds-card .funds-amount,
+  .payout-card .payout-amount {
+    font-size: 1.2rem !important;
+  }
+
+  .stat-card-inline .stat-num {
+    font-size: 1.1rem !important;
+  }
+
+  .stat-value {
+    font-size: 1rem !important;
+  }
+
+  /* Breadcrumb smaller */
+  .breadcrumb {
+    font-size: 0.6rem !important;
+  }
+
+  /* Donut chart stack */
+  .donut-layout {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+  }
+
+  .donut-layout .chart-legend {
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    min-width: unset !important;
+  }
+}
+
+/* ─── RESPONSIVE TABLE HELPER ─── */
+@media (max-width: 768px) {
+  .responsive-table {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .responsive-table table {
+    min-width: 600px;
+  }
+}
+
+/* ─── RESPONSIVE INLINE GRIDS ─── */
+@media (max-width: 768px) {
+  .stat-cards-4 {
+    grid-template-columns: 1fr 1fr !important;
+  }
+
+  .modal-grid-2 {
+    grid-template-columns: 1fr !important;
+  }
+
+  .filter-bar {
+    flex-direction: column !important;
+  }
+
+  .filter-bar > div {
+    width: 100% !important;
+    flex: none !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .stat-cards-4 {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ─── RESPONSIVE MODAL ─── */
+@media (max-width: 640px) {
+  .view-modal {
+    padding: 20px 16px !important;
+    max-width: calc(100vw - 16px) !important;
+    border-radius: 16px !important;
+  }
+}
+
+/* ─── RESPONSIVE DASHBOARD GRIDS ─── */
+@media (max-width: 768px) {
+  .dashboard-grid-2 {
+    grid-template-columns: 1fr !important;
+  }
 }

@@ -1,5 +1,7 @@
 @inherits LayoutComponentBase
 @inject NavigationManager Nav
+@inject MockDataService Data
+@implements IDisposable
 
 <div class="pc-layout">
     <button class="sidebar-toggle" @onclick="ToggleSidebar">
@@ -57,21 +59,33 @@
                 </button>
             </div>
             <div class="panel-body" style="display:flex;flex-direction:column;gap:8px">
-                @foreach (var n in Notifications)
-                {
-                    <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:14px;background:@(n.IsRead ? "transparent" : "var(--linen)");border:1px solid var(--stone)">
-                        <div style="width:36px;height:36px;border-radius:10px;background:var(--slate);display:flex;align-items:center;justify-content:center;flex-shrink:0">
-                            <span class="material-icons-outlined" style="font-size:16px;color:white">@n.Icon</span>
-                        </div>
-                        <div style="flex:1;min-width:0">
-                            <p style="margin:0;font-size:0.8rem;font-weight:700;color:var(--ink)">@n.Title</p>
-                            <p style="margin:2px 0 0;font-size:0.68rem;color:var(--slate)">@n.Description</p>
-                            <div style="margin-top:4px;display:flex;align-items:center;gap:6px">
-                                <span style="font-size:0.62rem;color:#B4B2A9">@n.Time</span>
-                                @if (!n.IsRead) { <span style="width:6px;height:6px;border-radius:3px;background:var(--char);display:inline-block"></span> }
+                @{
+                    var allNotifs = Data.NotificationEvents.Where(n => n.Target == "member").OrderByDescending(n => n.Id).ToList();
+                    var mergedNotifs = new List<(string Icon, string Color, string Title, string Description, string Time, bool IsRead)>();
+                    foreach (var n in allNotifs)
+                    {
+                        mergedNotifs.Add((n.Icon, n.Color, n.Title, n.Description, n.Time, n.IsRead));
+                    }
+                    foreach (var n in Notifications)
+                    {
+                        mergedNotifs.Add((n.Icon, n.Color, n.Title, n.Description, n.Time, n.IsRead));
+                    }
+                    foreach (var n in mergedNotifs.Take(20))
+                    {
+                        <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--stone)">
+                            <div style="width:36px;height:36px;border-radius:10px;background:@n.Color;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                                <span class="material-icons-outlined" style="font-size:16px;color:white">@n.Icon</span>
+                            </div>
+                            <div style="flex:1;min-width:0">
+                                <p style="margin:0;font-size:0.8rem;font-weight:700;color:var(--ink)">@n.Title</p>
+                                <p style="margin:2px 0 0;font-size:0.68rem;color:var(--slate)">@n.Description</p>
+                                <div style="margin-top:4px;display:flex;align-items:center;gap:6px">
+                                    <span style="font-size:0.62rem;color:#B4B2A9">@n.Time</span>
+                                    @if (!n.IsRead) { <span style="width:6px;height:6px;border-radius:3px;background:var(--char);display:inline-block"></span> }
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    }
                 }
             </div>
             <div class="panel-footer" style="display:flex;flex-direction:column;gap:2px">
@@ -92,20 +106,23 @@
     {
         ("/member", "Dashboard", "dashboard"),
         ("/member/browse", "Browse", "search"),
+        ("/member/cycle", "My Cycle", "loop"),
         ("/member/payments", "Payments", "payments"),
-        ("/member/wellness", "Wellness", "spa"),
         ("/member/profile", "Account", "person"),
     };
 
     bool _sidebarOpen;
     bool ShowNotifications = false;
-    int UnreadCount => Notifications.Count(n => !n.IsRead);
+    int UnreadCount => Notifications.Count(n => !n.IsRead) + Data.NotificationEvents.Count(n => n.Target == "member" && !n.IsRead);
 
     List<MemberNotif> Notifications = new()
     {
-        new() { Title = "Payment reminder", Description = "Barangay Paluwagan · Round 5 due in 2 days", Time = "1 hr ago", Icon = "schedule", IsRead = false },
-        new() { Title = "Payout scheduled", Description = "Your payout of ₱16,000 is on July 1, 2026", Time = "3 hrs ago", Icon = "payments", IsRead = false },
-        new() { Title = "Join request approved", Description = "Community Paluwagan — welcome aboard!", Time = "Yesterday", Icon = "check_circle", IsRead = true },
+        new() { Icon = "payments", Color = "var(--teal-deep)", Title = "Payment confirmed via GCash", Description = "Barangay Paluwagan · Round 4 · ₱2,000.00", Time = "2 min ago", IsRead = false },
+        new() { Icon = "schedule", Color = "var(--teal-current)", Title = "Payment reminder", Description = "Barangay Paluwagan · Round 5 due in 2 days", Time = "1 hr ago", IsRead = false },
+        new() { Icon = "monetization_on", Color = "var(--teal-root)", Title = "Payout scheduled", Description = "Barangay Paluwagan · ₱18,000.00 · Position 9", Time = "3 hrs ago", IsRead = false },
+        new() { Icon = "warning", Color = "var(--coral-ember)", Title = "Payment overdue", Description = "Barangay Paluwagan · ₱2,000 due · 3 days overdue", Time = "1 day ago", IsRead = true },
+        new() { Icon = "check_circle", Color = "var(--teal-deep)", Title = "Join request approved", Description = "Community Paluwagan — welcome aboard!", Time = "Yesterday", IsRead = true },
+        new() { Icon = "campaign", Color = "var(--coral-ember)", Title = "Cycle starts tomorrow", Description = "Community Paluwagan · 10 members · ₱20,000 total pot", Time = "2 days ago", IsRead = true },
     };
 
     bool IsActive(string path)
@@ -122,12 +139,15 @@
     void ToggleNotifications() => ShowNotifications = !ShowNotifications;
     void Logout() { _sidebarOpen = false; Nav.NavigateTo("/member/login"); }
 
+    void IDisposable.Dispose() { }
+
     class MemberNotif
     {
+        public string Icon { get; set; } = "";
+        public string Color { get; set; } = "";
         public string Title { get; set; } = "";
         public string Description { get; set; } = "";
         public string Time { get; set; } = "";
-        public string Icon { get; set; } = "notifications";
         public bool IsRead { get; set; }
     }
 }
